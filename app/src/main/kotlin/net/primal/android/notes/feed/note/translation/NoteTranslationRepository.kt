@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
-import java.security.MessageDigest
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -66,11 +65,10 @@ class NoteTranslationRepository @Inject constructor(
         val targetLanguage = settings.targetLanguage.trim().lowercase(Locale.US)
         require(targetLanguage.isNotBlank()) { "Target language is not configured." }
 
-        val protectedText = protectEntities(sourceText)
-        val cacheKey = buildCacheKey(
+        val cacheKey = noteTranslationCacheKey(
             endpoint = settings.endpoint,
             targetLanguage = targetLanguage,
-            sourceText = protectedText.text,
+            sourceText = sourceText,
         )
 
         prefs.getString(cacheKey, null)?.let { cached ->
@@ -82,6 +80,7 @@ class NoteTranslationRepository @Inject constructor(
             )
         }
 
+        val protectedText = protectEntities(sourceText)
         val responseJson = requestTranslation(
             settings = settings,
             sourceText = protectedText.text,
@@ -137,15 +136,6 @@ class NoteTranslationRepository @Inject constructor(
         }
     }
 
-    private fun buildCacheKey(endpoint: String, targetLanguage: String, sourceText: String): String {
-        return "$CACHE_PREFIX${sha256("$endpoint\n$targetLanguage\n$sourceText")}"
-    }
-
-    private fun sha256(value: String): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray())
-        return digest.joinToString(separator = "") { "%02x".format(it) }
-    }
-
     private fun JSONObject.detectedLanguage(): String? {
         val detected = opt("detectedLanguage") ?: return null
         return when (detected) {
@@ -192,7 +182,6 @@ class NoteTranslationRepository @Inject constructor(
         private const val KEY_ENDPOINT = "endpoint"
         private const val KEY_API_KEY = "api_key"
         private const val KEY_TARGET_LANGUAGE = "target_language"
-        private const val CACHE_PREFIX = "cache_"
         private const val JSON_TRANSLATED_TEXT = "translatedText"
         private const val JSON_DETECTED_LANGUAGE = "detectedLanguage"
 
