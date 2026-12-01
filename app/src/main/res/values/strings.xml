@@ -1754,7 +1754,7 @@
     <string name="feed_note_render_play_button">Play</string>
     <string name="feed_note_translate">Translate</string>
     <string name="feed_note_translation_loading">Translating...</string>
-    <string name="feed_note_translation_show_original">Show original</string>
+    <string name="feed_note_translation_hide_translation">Hide translation</string>
     <string name="feed_note_translation_show_translation">Show translation</string>
     <string name="feed_note_translation_detected_language">Detected %1$s</string>
     <string name="feed_note_translation_error">Translation unavailable. Tap to retry.</string>

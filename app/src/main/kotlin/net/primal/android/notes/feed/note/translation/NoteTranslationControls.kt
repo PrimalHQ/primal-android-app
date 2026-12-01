@@ -63,7 +63,7 @@ fun NoteTranslationControls(
                     }
 
                     is TranslationUiState.Success -> {
-                        translationState = state.copy(showOriginal = !state.showOriginal)
+                        translationState = state.copy(showTranslation = !state.showTranslation)
                     }
 
                     TranslationUiState.Loading -> Unit
@@ -72,10 +72,10 @@ fun NoteTranslationControls(
             text = when (val state = translationState) {
                 TranslationUiState.Idle -> stringResource(id = R.string.feed_note_translate)
                 TranslationUiState.Loading -> stringResource(id = R.string.feed_note_translation_loading)
-                is TranslationUiState.Success -> if (state.showOriginal) {
-                    stringResource(id = R.string.feed_note_translation_show_translation)
+                is TranslationUiState.Success -> if (state.showTranslation) {
+                    stringResource(id = R.string.feed_note_translation_hide_translation)
                 } else {
-                    stringResource(id = R.string.feed_note_translation_show_original)
+                    stringResource(id = R.string.feed_note_translation_show_translation)
                 }
 
                 is TranslationUiState.Error -> stringResource(id = R.string.feed_note_translation_error)
@@ -85,7 +85,7 @@ fun NoteTranslationControls(
         )
 
         val successState = translationState as? TranslationUiState.Success
-        if (successState != null) {
+        if (successState != null && successState.showTranslation) {
             val translation = successState.translation
             translation.detectedLanguage?.let { detectedLanguage ->
                 Text(
@@ -100,7 +100,7 @@ fun NoteTranslationControls(
             }
             Text(
                 modifier = Modifier.padding(top = 4.dp),
-                text = if (successState.showOriginal) sourceText else translation.translatedText,
+                text = translation.translatedText,
                 style = AppTheme.typography.bodyMedium.copy(
                     color = contentColor,
                     fontSize = displaySettings.contentAppearance.noteBodyFontSize,
@@ -117,7 +117,7 @@ private sealed interface TranslationUiState {
     data object Error : TranslationUiState
     data class Success(
         val translation: NoteTranslation,
-        val showOriginal: Boolean = false,
+        val showTranslation: Boolean = true,
     ) : TranslationUiState
 }
 
