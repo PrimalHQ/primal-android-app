@@ -80,7 +80,7 @@ class NoteTranslationRepository @Inject constructor(
             )
         }
 
-        val protectedText = protectEntities(sourceText)
+        val protectedText = protectNoteTranslationEntities(sourceText)
         val responseJson = requestTranslation(
             settings = settings,
             sourceText = protectedText.text,
@@ -145,35 +145,6 @@ class NoteTranslationRepository @Inject constructor(
         }
     }
 
-    private fun protectEntities(text: String): ProtectedText {
-        val replacements = linkedMapOf<String, String>()
-        var protected = text
-
-        PROTECTED_ENTITY_REGEX.findAll(text)
-            .map { it.value.trimEnd('.', ',', ';', ':', ')', ']') }
-            .distinct()
-            .forEachIndexed { index, entity ->
-                val placeholder = "__PRIMAL_TRANSLATION_ENTITY_${index}__"
-                replacements[placeholder] = entity
-                protected = protected.replace(entity, placeholder)
-            }
-
-        return ProtectedText(text = protected, replacements = replacements)
-    }
-
-    private data class ProtectedText(
-        val text: String,
-        val replacements: Map<String, String>,
-    ) {
-        fun restore(value: String): String {
-            var restored = value
-            replacements.forEach { (placeholder, entity) ->
-                restored = restored.replace(placeholder, entity)
-            }
-            return restored
-        }
-    }
-
     companion object {
         const val DEFAULT_ENDPOINT = "https://libretranslate.com/translate"
 
@@ -186,10 +157,6 @@ class NoteTranslationRepository @Inject constructor(
         private const val JSON_DETECTED_LANGUAGE = "detectedLanguage"
 
         private val client = OkHttpClient.Builder().build()
-
-        private val PROTECTED_ENTITY_REGEX = Regex(
-            pattern = """https?://\S+|nostr:\S+|\b(?:lnbc|bc1|npub1|note1|nevent1|nprofile1|naddr1)[a-zA-Z0-9]+\b|[#@][\p{L}\p{N}_.-]+""",
-        )
 
         fun defaultTargetLanguage(): String {
             return Locale.getDefault().language
