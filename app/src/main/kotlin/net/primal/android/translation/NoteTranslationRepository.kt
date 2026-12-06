@@ -1,5 +1,6 @@
 package net.primal.android.translation
 
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -40,17 +41,20 @@ class NoteTranslationRepository @Inject constructor(
 
     suspend fun translate(noteText: String, preferences: TranslationPreferences): TranslationOutcome {
         val target = preferences.resolveTargetLanguage()
-        val targetBase = normalizeLanguage(target).base
-
         val shielded = shieldNoteText(noteText)
-        if (countPayloadLetters(shielded) < MIN_TRANSLATABLE_LETTERS) {
-            return TranslationOutcome.NotTranslatable
-        }
 
-        if (!preferences.isProviderConfigured) {
-            return TranslationOutcome.ProviderNotConfigured
+        return when {
+            countPayloadLetters(shielded) < MIN_TRANSLATABLE_LETTERS -> TranslationOutcome.NotTranslatable
+            !preferences.isProviderConfigured -> TranslationOutcome.ProviderNotConfigured
+            else -> translateConfigured(shielded = shielded, target = target, preferences = preferences)
         }
+    }
 
+    private suspend fun translateConfigured(
+        shielded: ShieldedText,
+        target: String,
+        preferences: TranslationPreferences,
+    ): TranslationOutcome {
         val endpoint = LibreTranslateProvider.normalizeLibreEndpoint(preferences.providerUrl)
         val cacheKey = TranslationCache.cacheKey(
             payload = shielded.payload,
@@ -58,40 +62,57 @@ class NoteTranslationRepository @Inject constructor(
             endpoint = endpoint,
         )
 
-        cache.get(cacheKey)?.let { cached ->
-            return cached.toOutcome(shielded = shielded, target = target)
-        }
-
-        val result = try {
-            withContext(dispatcherProvider.io()) {
-                provider.translate(
-                    text = shielded.payload,
-                    sourceLanguage = null,
-                    targetLanguage = target,
-                    preferences = preferences,
+        val outcome = cache.get(cacheKey)?.toOutcome(shielded = shielded, target = target) ?: (
+            try {
+                val result = withContext(dispatcherProvider.io()) {
+                    provider.translate(
+                        text = shielded.payload,
+                        sourceLanguage = null,
+                        targetLanguage = target,
+                        preferences = preferences,
+                    )
+                }
+                handleProviderResult(
+                    result = result,
+                    shielded = shielded,
+                    target = target,
+                    cacheKey = cacheKey,
                 )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: TranslationProviderException) {
+                TranslationOutcome.Failed(error)
+            } catch (error: IOException) {
+                TranslationOutcome.Failed(error)
             }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            return TranslationOutcome.Failed(error)
-        }
+            )
 
+        return outcome
+    }
+
+    private fun handleProviderResult(
+        result: ProviderResult,
+        shielded: ShieldedText,
+        target: String,
+        cacheKey: String,
+    ): TranslationOutcome {
         val source = result.sourceLanguage
-        if (source != null && normalizeLanguage(source).base == targetBase) {
-            cache.put(cacheKey, TranslationCache.Entry(translatedPayload = null, sourceLanguage = source))
-            return TranslationOutcome.SameLanguage(sourceLanguage = source)
-        }
+        val targetBase = normalizeLanguage(target).base
 
-        cache.put(
-            cacheKey,
-            TranslationCache.Entry(translatedPayload = result.text, sourceLanguage = source),
-        )
-        return TranslationOutcome.Translated(
-            text = restoreNoteText(result.text, shielded.slots, shielded.prefix),
-            sourceLanguage = source,
-            targetLanguage = target,
-        )
+        return if (source != null && normalizeLanguage(source).base == targetBase) {
+            cache.put(cacheKey, TranslationCache.Entry(translatedPayload = null, sourceLanguage = source))
+            TranslationOutcome.SameLanguage(sourceLanguage = source)
+        } else {
+            cache.put(
+                cacheKey,
+                TranslationCache.Entry(translatedPayload = result.text, sourceLanguage = source),
+            )
+            TranslationOutcome.Translated(
+                text = restoreNoteText(result.text, shielded.slots, shielded.prefix),
+                sourceLanguage = source,
+                targetLanguage = target,
+            )
+        }
     }
 
     /**
@@ -120,7 +141,9 @@ class NoteTranslationRepository @Inject constructor(
             Result.success(result.text)
         } catch (error: CancellationException) {
             throw error
-        } catch (error: Exception) {
+        } catch (error: TranslationProviderException) {
+            Result.failure(error)
+        } catch (error: IOException) {
             Result.failure(error)
         }
     }

@@ -10,6 +10,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
+import java.io.IOException
 import java.net.URI
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -100,7 +101,9 @@ class LibreTranslateProvider @Inject constructor() : TranslationProvider {
             }
         } catch (error: CancellationException) {
             throw error
-        } catch (error: Exception) {
+        } catch (error: IOException) {
+            throw TranslationProviderException("Translation request failed", error)
+        } catch (error: IllegalArgumentException) {
             throw TranslationProviderException("Translation request failed", error)
         }
 
@@ -108,7 +111,13 @@ class LibreTranslateProvider @Inject constructor() : TranslationProvider {
             throw TranslationProviderException("Translation request failed (${response.status.value})")
         }
 
-        return parseLibreResponse(response.bodyAsText())
+        return try {
+            parseLibreResponse(response.bodyAsText())
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: IOException) {
+            throw TranslationProviderException("Translation request failed", error)
+        }
     }
 
     companion object {
@@ -125,10 +134,13 @@ class LibreTranslateProvider @Inject constructor() : TranslationProvider {
 
         fun isValidLibreEndpoint(endpoint: String): Boolean {
             val normalized = normalizeLibreEndpoint(endpoint)
-            if (normalized.isEmpty()) return false
-            val uri = runCatching { URI(normalized) }.getOrNull() ?: return false
-            val scheme = uri.scheme?.lowercase()
-            return (scheme == "https" || scheme == "http") && !uri.host.isNullOrBlank()
+            val uri = if (normalized.isEmpty()) {
+                null
+            } else {
+                runCatching { URI(normalized) }.getOrNull()
+            }
+            val scheme = uri?.scheme?.lowercase()
+            return (scheme == "https" || scheme == "http") && !uri?.host.isNullOrBlank()
         }
 
         /** LibreTranslate expects ISO 639-1 codes; `zt` is its Traditional Chinese code. */

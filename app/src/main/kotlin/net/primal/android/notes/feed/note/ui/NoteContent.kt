@@ -61,6 +61,7 @@ import net.primal.domain.nostr.NostrEventKind
 
 internal const val NOT_FOUND_NOTICE_CUT_OFF_LEVEL = 2
 
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NoteContent(
