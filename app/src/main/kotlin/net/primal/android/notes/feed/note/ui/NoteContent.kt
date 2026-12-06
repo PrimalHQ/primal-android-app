@@ -11,7 +11,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -49,6 +52,8 @@ import net.primal.android.premium.legend.domain.asLegendaryCustomization
 import net.primal.android.stream.player.LocalStreamState
 import net.primal.android.theme.AppTheme
 import net.primal.android.theme.domain.PrimalTheme
+import net.primal.android.translation.isTranslatableText
+import net.primal.android.translation.ui.NoteTranslate
 import net.primal.domain.links.EventUriNostrType
 import net.primal.domain.links.ReferencedNote
 import net.primal.domain.links.ReferencedUser
@@ -78,18 +83,41 @@ fun NoteContent(
     onUrlClick: ((url: String) -> Unit)? = null,
     onVideoSoundToggle: ((soundOn: Boolean) -> Unit)? = null,
     onPollOptionSelected: ((optionId: String) -> Unit)? = null,
+    translationEnabled: Boolean = false,
 ) {
     val isDarkTheme = LocalPrimalTheme.current.isDarkTheme
     val displaySettings = LocalContentDisplaySettings.current
     val seeMoreText = stringResource(id = R.string.feed_see_more)
-    val contentText = remember(data, rendered, expanded, seeMoreText, highlightColor) {
-        rendered?.toAnnotatedString(seeMoreText = seeMoreText, highlightColor = highlightColor)
-            ?: renderContentAsAnnotatedString(
-                data = data,
+
+    // Translated text is fed through the same rendering pipeline as the
+    // original, so mentions, links and hashtags in the translation stay
+    // tappable and attachments keep working.
+    var translatedText by remember(
+        data.noteId,
+        displaySettings.translationTargetLanguage,
+        displaySettings.translationProviderUrl,
+    ) { mutableStateOf<String?>(null) }
+
+    val translatable = remember(data.content) { isTranslatableText(data.content) }
+
+    val contentText = remember(data, rendered, expanded, seeMoreText, highlightColor, translatedText) {
+        val translated = translatedText
+        if (translated != null) {
+            renderContentAsAnnotatedString(
+                data = data.copy(content = translated),
                 expanded = expanded,
                 seeMoreText = seeMoreText,
                 highlightColor = highlightColor,
             )
+        } else {
+            rendered?.toAnnotatedString(seeMoreText = seeMoreText, highlightColor = highlightColor)
+                ?: renderContentAsAnnotatedString(
+                    data = data,
+                    expanded = expanded,
+                    seeMoreText = seeMoreText,
+                    highlightColor = highlightColor,
+                )
+        }
     }
 
     Column(modifier = modifier) {
@@ -129,6 +157,16 @@ fun NoteContent(
                 overflow = overflow,
                 textSelectable = textSelectable,
                 onClick = clickHandler,
+            )
+        }
+
+        if (translationEnabled && nestingLevel == 0 && translatable) {
+            NoteTranslate(
+                noteId = data.noteId,
+                originalText = data.content,
+                autoTranslate = displaySettings.translationAutoTranslate,
+                onTranslatedTextChange = { translatedText = it },
+                onOpenSettingsClick = noteCallbacks.onTranslationSettingsClick,
             )
         }
 
