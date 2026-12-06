@@ -62,7 +62,10 @@ class NoteTranslationRepository @Inject constructor(
             endpoint = endpoint,
         )
 
-        val outcome = cache.get(cacheKey)?.toOutcome(shielded = shielded, target = target) ?: (
+        val cachedOutcome = cache.get(cacheKey)?.toOutcome(shielded = shielded, target = target)
+        val outcome = if (cachedOutcome != null) {
+            cachedOutcome
+        } else {
             try {
                 val result = withContext(dispatcherProvider.io()) {
                     provider.translate(
@@ -85,7 +88,7 @@ class NoteTranslationRepository @Inject constructor(
             } catch (error: IOException) {
                 TranslationOutcome.Failed(error)
             }
-            )
+        }
 
         return outcome
     }

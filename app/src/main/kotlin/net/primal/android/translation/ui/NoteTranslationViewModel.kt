@@ -17,8 +17,8 @@ import net.primal.android.user.accounts.active.ActiveAccountStore
 
 @HiltViewModel(assistedFactory = NoteTranslationViewModel.Factory::class)
 class NoteTranslationViewModel @AssistedInject constructor(
-    @Assisted private val noteId: String,
-    @Assisted private val originalText: String,
+    @Assisted("noteId") private val noteId: String,
+    @Assisted("originalText") private val originalText: String,
     private val translationRepository: NoteTranslationRepository,
     private val activeAccountStore: ActiveAccountStore,
 ) : ViewModel() {
@@ -107,6 +107,9 @@ class NoteTranslationViewModel @AssistedInject constructor(
 
     @AssistedFactory
     interface Factory {
-        fun create(noteId: String, originalText: String): NoteTranslationViewModel
+        fun create(
+            @Assisted("noteId") noteId: String,
+            @Assisted("originalText") originalText: String,
+        ): NoteTranslationViewModel
     }
 }
