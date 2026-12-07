@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
@@ -25,6 +26,30 @@ fun systemShareText(context: Context, text: String) {
 
     val shareIntent = Intent.createChooser(sendIntent, null)
     context.startActivity(shareIntent)
+}
+
+/**
+ * Hands [text] to a translation app installed on the device (Google Translate, DeepL, etc.).
+ *
+ * Tries [Intent.ACTION_TRANSLATE] first (Android 10+), then falls back to
+ * [Intent.ACTION_PROCESS_TEXT], which most translation apps also handle.
+ *
+ * @return `false` if no installed app can handle either intent.
+ */
+fun systemTranslateText(context: Context, text: String): Boolean {
+    val intents = buildList {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            add(Intent(Intent.ACTION_TRANSLATE).putExtra(Intent.EXTRA_TEXT, text))
+        }
+        add(
+            Intent(Intent.ACTION_PROCESS_TEXT)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_PROCESS_TEXT, text)
+                .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true),
+        )
+    }
+
+    return intents.any { intent -> runCatching { context.startActivity(intent) }.isSuccess }
 }
 
 suspend fun systemShareImage(context: Context, bitmap: Bitmap) =
