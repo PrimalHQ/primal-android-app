@@ -6,6 +6,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,6 +44,7 @@ import net.primal.android.core.utils.copyText
 import net.primal.android.core.utils.resolvePrimalNoteLink
 import net.primal.android.core.utils.systemShareImage
 import net.primal.android.core.utils.systemShareText
+import net.primal.android.core.utils.systemTranslateText
 import net.primal.android.theme.AppTheme
 import net.primal.core.utils.runCatching
 import net.primal.domain.nostr.Nevent
@@ -186,6 +189,10 @@ fun NoteDropdownMenuIcon(
                     }
                 },
             )
+            TranslateNoteMenuItem(
+                noteContent = noteContent,
+                onClick = { menuVisible = false },
+            )
             DropdownPrimalMenuItem(
                 trailingIconVector = PrimalIcons.ContextCopyNoteId,
                 text = stringResource(
@@ -271,4 +278,22 @@ fun NoteDropdownMenuIcon(
             }
         }
     }
+}
+
+@Composable
+private fun TranslateNoteMenuItem(noteContent: String, onClick: () -> Unit) {
+    if (noteContent.isBlank()) return
+
+    val context = LocalContext.current
+    val noTranslatorText = stringResource(id = R.string.feed_context_translate_note_no_app)
+    DropdownPrimalMenuItem(
+        trailingIconVector = Icons.Outlined.Translate,
+        text = stringResource(id = R.string.feed_context_translate_note),
+        onClick = {
+            onClick()
+            if (!systemTranslateText(context = context, text = noteContent)) {
+                Toast.makeText(context, noTranslatorText, Toast.LENGTH_SHORT).show()
+            }
+        },
+    )
 }
