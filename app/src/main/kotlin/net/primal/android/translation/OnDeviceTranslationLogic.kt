@@ -47,26 +47,36 @@ fun decideOnDeviceApplicability(
     detected: DetectedLanguage?,
     targetLanguage: String,
     capabilities: List<OnDeviceCapability>,
+): ProviderApplicability =
+    when {
+        detected == null || detected.confidence < MIN_DETECTION_CONFIDENCE ->
+            ProviderApplicability.NotApplicable("Source language not detected confidently")
+
+        isSameLanguageForTranslation(detectedTag = detected.tag, targetTag = targetLanguage) ->
+            if (detected.confidence >= SAME_LANGUAGE_CONFIDENCE) {
+                ProviderApplicability.SameLanguage(sourceLanguage = detected.tag)
+            } else {
+                ProviderApplicability.NotApplicable("Possible same language, low confidence")
+            }
+
+        else -> capabilityApplicability(
+            detected = detected,
+            targetLanguage = targetLanguage,
+            capabilities = capabilities,
+        )
+    }
+
+private fun capabilityApplicability(
+    detected: DetectedLanguage,
+    targetLanguage: String,
+    capabilities: List<OnDeviceCapability>,
 ): ProviderApplicability {
-    if (detected == null || detected.confidence < MIN_DETECTION_CONFIDENCE) {
-        return ProviderApplicability.NotApplicable("Source language not detected confidently")
-    }
-
-    if (isSameLanguageForTranslation(detectedTag = detected.tag, targetTag = targetLanguage)) {
-        return if (detected.confidence >= SAME_LANGUAGE_CONFIDENCE) {
-            ProviderApplicability.SameLanguage(sourceLanguage = detected.tag)
-        } else {
-            ProviderApplicability.NotApplicable("Possible same language, low confidence")
-        }
-    }
-
     val capability = findOnDeviceCapability(
         capabilities = capabilities,
         sourceTag = detected.tag,
         targetTag = targetLanguage,
-    ) ?: return ProviderApplicability.NotApplicable("Language pair not supported on this device")
-
-    return when (capability.state) {
+    )
+    return when (capability?.state) {
         OnDeviceCapabilityState.OnDevice,
         OnDeviceCapabilityState.Downloading,
         OnDeviceCapabilityState.AvailableToDownload,
@@ -76,6 +86,8 @@ fun decideOnDeviceApplicability(
 
         OnDeviceCapabilityState.NotAvailable ->
             ProviderApplicability.NotApplicable("Language pair not available on this device")
+
+        null -> ProviderApplicability.NotApplicable("Language pair not supported on this device")
     }
 }
 
@@ -165,12 +177,13 @@ private fun stateRank(state: OnDeviceCapabilityState): Int =
  */
 fun scriptOf(tag: String): String {
     val locale = Locale.forLanguageTag(tag.trim().replace('_', '-'))
-    val script = locale.script
-    if (script.isNotEmpty()) return script
-    if (locale.language != "zh") return ""
-    return when (locale.country.uppercase(Locale.ROOT)) {
-        "TW", "HK", "MO" -> "Hant"
-        "CN", "SG", "MY" -> "Hans"
-        else -> ""
+    return when {
+        locale.script.isNotEmpty() -> locale.script
+        locale.language != "zh" -> ""
+        else -> when (locale.country.uppercase(Locale.ROOT)) {
+            "TW", "HK", "MO" -> "Hant"
+            "CN", "SG", "MY" -> "Hans"
+            else -> ""
+        }
     }
 }

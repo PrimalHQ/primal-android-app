@@ -9,6 +9,8 @@ import net.primal.android.translation.di.LibreProvider
 import net.primal.android.translation.di.OnDeviceProvider
 import net.primal.core.utils.Result
 import net.primal.core.utils.coroutines.DispatcherProvider
+import net.primal.core.utils.getOrDefault
+import net.primal.core.utils.runCatching
 
 sealed interface TranslationOutcome {
     data class Translated(
@@ -49,30 +51,31 @@ class NoteTranslationRepository @Inject constructor(
     suspend fun translate(noteText: String, preferences: TranslationPreferences): TranslationOutcome {
         val target = preferences.resolveTargetLanguage()
         val shielded = shieldNoteText(noteText)
-        if (countPayloadLetters(shielded) < MIN_TRANSLATABLE_LETTERS) {
-            return TranslationOutcome.NotTranslatable
-        }
-
         val order = resolveProviderOrder(
             mode = preferences.providerMode,
             libreConfigured = preferences.isLibreConfigured,
         )
-        if (order.isEmpty()) return TranslationOutcome.ProviderNotConfigured
-
         val cacheKey = TranslationCache.cacheKey(
             payload = shielded.payload,
             targetLanguage = target,
             providerScope = providerScope(preferences),
         )
-        cache.get(cacheKey)?.let { return it.toOutcome(shielded = shielded, target = target) }
+        val cached = cache.get(cacheKey)
 
-        return attemptProviders(
-            order = order,
-            shielded = shielded,
-            target = target,
-            preferences = preferences,
-            cacheKey = cacheKey,
-        )
+        return when {
+            countPayloadLetters(shielded) < MIN_TRANSLATABLE_LETTERS ->
+                TranslationOutcome.NotTranslatable
+
+            order.isEmpty() -> TranslationOutcome.ProviderNotConfigured
+            cached != null -> cached.toOutcome(shielded = shielded, target = target)
+            else -> attemptProviders(
+                order = order,
+                shielded = shielded,
+                target = target,
+                preferences = preferences,
+                cacheKey = cacheKey,
+            )
+        }
     }
 
     private suspend fun attemptProviders(
@@ -82,11 +85,13 @@ class NoteTranslationRepository @Inject constructor(
         preferences: TranslationPreferences,
         cacheKey: String,
     ): TranslationOutcome {
+        var outcome: TranslationOutcome? = null
         var lastFailure: Throwable? = null
 
         for (kind in order) {
+            if (outcome != null) break
             when (val attempt = attemptProvider(kind, shielded, target, preferences)) {
-                is ProviderAttempt.Translated -> return handleProviderResult(
+                is ProviderAttempt.Translated -> outcome = handleProviderResult(
                     result = attempt.result,
                     provider = kind,
                     shielded = shielded,
@@ -103,7 +108,7 @@ class NoteTranslationRepository @Inject constructor(
                             provider = kind,
                         ),
                     )
-                    return TranslationOutcome.SameLanguage(sourceLanguage = attempt.sourceLanguage)
+                    outcome = TranslationOutcome.SameLanguage(sourceLanguage = attempt.sourceLanguage)
                 }
 
                 is ProviderAttempt.Failed -> lastFailure = attempt.error
@@ -114,7 +119,8 @@ class NoteTranslationRepository @Inject constructor(
         // No provider produced a result. A recorded failure means a provider
         // applied but errored (retryable); without one, nothing on this
         // device can translate yet, so point the user at setup.
-        return lastFailure?.let { TranslationOutcome.Failed(it) } ?: TranslationOutcome.ProviderNotConfigured
+        return outcome ?: lastFailure?.let { TranslationOutcome.Failed(it) }
+            ?: TranslationOutcome.ProviderNotConfigured
     }
 
     private suspend fun attemptProvider(
@@ -135,7 +141,6 @@ class NoteTranslationRepository @Inject constructor(
             when (applicability) {
                 is ProviderApplicability.Applicable -> translateWithProvider(
                     kind = kind,
-                    provider = provider,
                     sourceLanguage = applicability.sourceLanguage,
                     shielded = shielded,
                     target = target,
@@ -158,14 +163,13 @@ class NoteTranslationRepository @Inject constructor(
 
     private suspend fun translateWithProvider(
         kind: TranslationProviderKind,
-        provider: TranslationProvider,
         sourceLanguage: String?,
         shielded: ShieldedText,
         target: String,
         preferences: TranslationPreferences,
     ): ProviderAttempt {
         val result = withContext(dispatcherProvider.io()) {
-            provider.translate(
+            providerFor(kind).translate(
                 text = shielded.payload,
                 sourceLanguage = sourceLanguage,
                 targetLanguage = target,
@@ -244,16 +248,18 @@ class NoteTranslationRepository @Inject constructor(
             "Hello, this is a test." to "en"
         }
 
+        var result: Result<String>? = null
         var lastFailure: Throwable? = null
         for (kind in order) {
+            if (result != null) break
             when (val attempt = testWithProvider(kind, sample, target, preferences)) {
-                is ProviderAttempt.Translated -> return Result.success(attempt.result.text)
-                is ProviderAttempt.SameLanguage -> return Result.success(sample.first)
+                is ProviderAttempt.Translated -> result = Result.success(attempt.result.text)
+                is ProviderAttempt.SameLanguage -> result = Result.success(sample.first)
                 is ProviderAttempt.Failed -> lastFailure = attempt.error
                 ProviderAttempt.NotApplicable -> Unit
             }
         }
-        return Result.failure(
+        return result ?: Result.failure(
             lastFailure ?: TranslationProviderException("No translation provider available"),
         )
     }
@@ -298,15 +304,8 @@ class NoteTranslationRepository @Inject constructor(
 
     /** Whether this device offers on-device translation, for the settings screen. */
     suspend fun isOnDeviceTranslationSupported(): Boolean =
-        try {
-            withContext(dispatcherProvider.io()) { onDeviceProvider.isSupported() }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: TranslationProviderException) {
-            false
-        } catch (error: IOException) {
-            false
-        }
+        runCatching { withContext(dispatcherProvider.io()) { onDeviceProvider.isSupported() } }
+            .getOrDefault(false)
 
     fun clearCache() = cache.clear()
 

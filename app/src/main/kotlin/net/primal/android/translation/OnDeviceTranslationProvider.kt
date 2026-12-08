@@ -104,17 +104,29 @@ class OnDeviceTranslationProvider @Inject constructor(
         targetLanguage: String,
     ): ProviderResult {
         val manager = translationManager()
-            ?: throw TranslationProviderException("No on-device translation service")
         val source = sourceLanguage ?: detectLanguage(text)?.tag
-            ?: throw TranslationProviderException("Could not detect the source language")
 
         // Build specs from the capability the service advertised, so locale
         // forms the service understands (e.g. zh-Hant) are used verbatim.
-        val capability = findOnDeviceCapability(
-            capabilities = loadCapabilities(manager),
-            sourceTag = source,
-            targetTag = targetLanguage,
-        ) ?: throw TranslationProviderException("Language pair not supported on this device")
+        val capability = if (manager != null && source != null) {
+            findOnDeviceCapability(
+                capabilities = loadCapabilities(manager),
+                sourceTag = source,
+                targetTag = targetLanguage,
+            )
+        } else {
+            null
+        }
+
+        val failure = when {
+            manager == null -> "No on-device translation service"
+            source == null -> "Could not detect the source language"
+            capability == null -> "Language pair not supported on this device"
+            else -> null
+        }
+        if (manager == null || source == null || capability == null) {
+            throw TranslationProviderException(failure ?: "On-device translation is unavailable")
+        }
 
         val translator = obtainTranslator(manager = manager, capability = capability)
         return try {
@@ -139,18 +151,20 @@ class OnDeviceTranslationProvider @Inject constructor(
     @RequiresApi(Build.VERSION_CODES.S)
     private fun detectLanguage(text: String): DetectedLanguage? {
         val classifier = context.getSystemService(TextClassificationManager::class.java)?.textClassifier
-            ?: return null
         val detectionText = stripShieldMarkers(text)
-        if (detectionText.isBlank()) return null
-
-        val request = TextLanguage.Request.Builder(detectionText).build()
-        val result = runCatching { classifier.detectLanguage(request) }.getOrNull() ?: return null
-        if (result.localeHypothesisCount == 0) return null
-
-        val locale = result.getLocale(0)
-        val tag = locale.toLanguageTag()
-        if (tag.isBlank() || tag.equals(UNDETERMINED_LANGUAGE, ignoreCase = true)) return null
-        return DetectedLanguage(tag = tag, confidence = result.getConfidenceScore(locale))
+        val result = classifier
+            ?.takeIf { detectionText.isNotBlank() }
+            ?.let { runCatching { it.detectLanguage(TextLanguage.Request.Builder(detectionText).build()) }.getOrNull() }
+            ?.takeIf { it.localeHypothesisCount > 0 }
+        val locale = result?.getLocale(0)
+        val tag = locale?.toLanguageTag()
+        return if (result == null || locale == null || tag.isNullOrBlank() ||
+            tag.equals(UNDETERMINED_LANGUAGE, ignoreCase = true)
+        ) {
+            null
+        } else {
+            DetectedLanguage(tag = tag, confidence = result.getConfidenceScore(locale))
+        }
     }
 
     @RequiresApi(Build.VERSION_CODES.S)
