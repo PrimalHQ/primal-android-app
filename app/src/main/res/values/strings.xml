@@ -456,6 +456,17 @@
 
     <string name="feed_reposted_suffix">reposted</string>
     <string name="feed_see_more">See more…</string>
+    <string name="feed_translate">Translate</string>
+    <string name="feed_translating">Translating…</string>
+    <string name="feed_show_original">Show original</string>
+    <string name="feed_translated">Translated</string>
+    <string name="feed_translated_from">Translated from %1$s</string>
+    <string name="feed_translated_on_device">Translated · On-device</string>
+    <string name="feed_translated_from_on_device">Translated from %1$s · On-device</string>
+    <string name="feed_translation_failed">Translation failed</string>
+    <string name="feed_translation_retry">Retry</string>
+    <string name="feed_translation_not_configured">Translation is not set up</string>
+    <string name="feed_translation_open_settings">Open settings</string>
     <string name="feed_more">more</string>
 
     <string name="timestamp_since_just_now">now</string>
@@ -1069,6 +1080,35 @@
     <string name="settings_content_display_animated_avatars_hint">Switch off to disable animated avatars in feeds. Profile will continue to show the full version.</string>
     <string name="settings_content_display_full_screen_feed_display">Full screen feed display</string>
     <string name="settings_content_display_full_screen_feed_display_hint">Maximize screen real estate by hiding app header &amp; footer as you scroll down the feed.</string>
+
+    <string name="settings_translation_title">Translation</string>
+    <string name="settings_translation_description">Translate notes into your preferred language, right inside the feed. On Android 12 and later, Primal first tries on-device translation, which keeps note text on this device. You can also configure a LibreTranslate-compatible server below — Primal does not run a translation service.</string>
+    <string name="settings_translation_target_language">Target language</string>
+    <string name="settings_translation_device_language">Device language (%1$s)</string>
+    <string name="settings_translation_auto_translate">Auto-translate notes</string>
+    <string name="settings_translation_auto_translate_hint">Automatically translate notes as they appear in the feed. When off, notes are translated only when you tap Translate.</string>
+    <string name="settings_translation_provider_title">Translation provider</string>
+    <string name="settings_translation_mode_auto">Automatic</string>
+    <string name="settings_translation_mode_auto_hint">Use on-device translation when available, and fall back to the server below for notes it cannot translate.</string>
+    <string name="settings_translation_mode_libre_only">Server only</string>
+    <string name="settings_translation_mode_libre_only_hint">Always use the LibreTranslate-compatible server below.</string>
+    <string name="settings_translation_on_device_available">On-device translation is available on this device.</string>
+    <string name="settings_translation_on_device_unavailable">On-device translation is not available on this device. It requires Android 12 or later with a translation service.</string>
+    <string name="settings_translation_server_title">Translation server</string>
+    <string name="settings_translation_provider_hint">Enter the address of a LibreTranslate-compatible server, for example your own self-hosted instance. In Automatic mode this server is only a fallback and can be left empty. Note text sent to this server never includes mentions, links, hashtags or invoices.</string>
+    <string name="settings_translation_provider_url">Server URL</string>
+    <string name="settings_translation_provider_url_error">Enter a valid http(s) server URL.</string>
+    <string name="settings_translation_use_public_instance">Use the public LibreTranslate instance</string>
+    <string name="settings_translation_provider_api_key">API key (optional)</string>
+    <string name="settings_translation_test">Test</string>
+    <string name="settings_translation_save">Save</string>
+    <string name="settings_translation_test_success">Provider works. Sample translation: %1$s</string>
+    <string name="settings_translation_test_failed">Could not translate. Check the provider settings, server URL and API key.</string>
+    <string name="settings_translation_clear_cache">Clear translation cache</string>
+    <string name="settings_translation_clear_cache_hint">Remove translations stored in memory on this device.</string>
+    <string name="settings_translation_cache_cleared">Cache cleared.</string>
+    <string name="settings_translation_privacy_note">On-device translations never leave this device. Translations are cached only in memory on this device and are never uploaded anywhere except a server you configured.</string>
+    <string name="settings_translation_cancel">Cancel</string>
 
     <string name="settings_network_title">Network</string>
     <string name="settings_network_relays_section">Relays</string>

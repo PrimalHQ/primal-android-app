@@ -284,6 +284,7 @@ configurations.all {
 
 dependencies {
     implementation(project(":core:utils"))
+    implementation(project(":core:networking-http"))
     implementation(project(":core:nips"))
     implementation(project(":core:app-config"))
     implementation(project(":core:networking-primal"))
