@@ -72,6 +72,27 @@ class TranslationCacheTest {
         TranslationCache.cacheKey("other", "en", "https://a.example") shouldBeDifferentFrom base
     }
 
+    @Test
+    fun `cache key separates provider scopes`() {
+        val auto = TranslationCache.cacheKey("payload", "en", "auto|https://a.example")
+        TranslationCache.cacheKey("payload", "en", "libre_only|https://a.example") shouldBeDifferentFrom auto
+    }
+
+    @Test
+    fun `entries keep their provider attribution`() {
+        val cache = TranslationCache()
+        cache.put(
+            "k",
+            TranslationCache.Entry(
+                translatedPayload = "hola",
+                sourceLanguage = "es",
+                provider = TranslationProviderKind.OnDevice,
+            ),
+        )
+        cache.get("k")?.provider shouldBe TranslationProviderKind.OnDevice
+        entry("x").provider shouldBe TranslationProviderKind.LibreTranslate
+    }
+
     private infix fun String.shouldBeDifferentFrom(other: String) {
         (this != other) shouldBe true
     }

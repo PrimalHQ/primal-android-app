@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import net.primal.android.translation.NoteTranslationRepository
 import net.primal.android.translation.TranslationOutcome
+import net.primal.android.translation.TranslationProviderKind
 import net.primal.android.translation.asTranslationPreferences
 import net.primal.android.user.accounts.active.ActiveAccountStore
 
@@ -27,6 +28,7 @@ class NoteTranslationViewModel @AssistedInject constructor(
         val status: Status = Status.Idle,
         val translatedText: String? = null,
         val sourceLanguage: String? = null,
+        val provider: TranslationProviderKind? = null,
         val showingTranslation: Boolean = false,
     )
 
@@ -74,6 +76,7 @@ class NoteTranslationViewModel @AssistedInject constructor(
                             status = Status.Translated,
                             translatedText = outcome.text,
                             sourceLanguage = outcome.sourceLanguage,
+                            provider = outcome.provider,
                             showingTranslation = true,
                         )
                     }

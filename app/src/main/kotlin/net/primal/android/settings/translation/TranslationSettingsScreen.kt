@@ -48,6 +48,7 @@ import net.primal.android.core.compose.settings.SettingsItem
 import net.primal.android.settings.translation.TranslationSettingsContract.TestState
 import net.primal.android.settings.translation.TranslationSettingsContract.UiEvent
 import net.primal.android.theme.AppTheme
+import net.primal.android.translation.TranslationProviderMode
 import net.primal.android.translation.deviceLanguageTag
 import net.primal.android.translation.languageDisplayName
 import net.primal.android.translation.translationLanguages
@@ -111,6 +112,8 @@ private fun TranslationSettingsScreen(
                     eventPublisher = eventPublisher,
                 )
                 Spacer(modifier = Modifier.height(24.dp))
+                ProviderModeSection(state = state, eventPublisher = eventPublisher)
+                Spacer(modifier = Modifier.height(24.dp))
                 ProviderFieldsSection(state = state, eventPublisher = eventPublisher)
                 Spacer(modifier = Modifier.height(16.dp))
                 ProviderActionsSection(state = state, eventPublisher = eventPublisher)
@@ -158,12 +161,80 @@ private fun TranslationIntroSection(
 }
 
 @Composable
-private fun ProviderFieldsSection(
+private fun ProviderModeSection(
     state: TranslationSettingsContract.UiState,
     eventPublisher: (UiEvent) -> Unit,
 ) {
     Text(
         text = stringResource(id = R.string.settings_translation_provider_title),
+        style = AppTheme.typography.titleMedium,
+        color = AppTheme.colorScheme.onPrimary,
+    )
+
+    Spacer(modifier = Modifier.height(8.dp))
+
+    ProviderModeItem(
+        headlineText = stringResource(id = R.string.settings_translation_mode_auto),
+        supportText = stringResource(id = R.string.settings_translation_mode_auto_hint),
+        selected = state.providerMode == TranslationProviderMode.Auto,
+        onClick = { eventPublisher(UiEvent.UpdateProviderMode(TranslationProviderMode.Auto)) },
+    )
+
+    Spacer(modifier = Modifier.height(8.dp))
+
+    ProviderModeItem(
+        headlineText = stringResource(id = R.string.settings_translation_mode_libre_only),
+        supportText = stringResource(id = R.string.settings_translation_mode_libre_only_hint),
+        selected = state.providerMode == TranslationProviderMode.LibreOnly,
+        onClick = { eventPublisher(UiEvent.UpdateProviderMode(TranslationProviderMode.LibreOnly)) },
+    )
+
+    Spacer(modifier = Modifier.height(8.dp))
+
+    Text(
+        text = stringResource(
+            id = if (state.onDeviceAvailable) {
+                R.string.settings_translation_on_device_available
+            } else {
+                R.string.settings_translation_on_device_unavailable
+            },
+        ),
+        style = AppTheme.typography.bodySmall,
+        color = AppTheme.extraColorScheme.onSurfaceVariantAlt1,
+    )
+}
+
+@Composable
+private fun ProviderModeItem(
+    headlineText: String,
+    supportText: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    SettingsItem(
+        headlineText = headlineText,
+        supportText = supportText,
+        trailingContent = {
+            if (selected) {
+                Icon(
+                    modifier = Modifier.size(20.dp),
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = AppTheme.colorScheme.secondary,
+                )
+            }
+        },
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun ProviderFieldsSection(
+    state: TranslationSettingsContract.UiState,
+    eventPublisher: (UiEvent) -> Unit,
+) {
+    Text(
+        text = stringResource(id = R.string.settings_translation_server_title),
         style = AppTheme.typography.titleMedium,
         color = AppTheme.colorScheme.onPrimary,
     )

@@ -141,6 +141,37 @@ class NoteTranslationShieldingTest {
     }
 
     @Test
+    fun `stripShieldMarkers leaves only the prose`() {
+        val shielded = shieldNoteText("Hola mundo #nostr mira https://example.com")
+        val stripped = stripShieldMarkers(shielded.payload)
+
+        stripped.contains("Hola mundo") shouldBe true
+        stripped.contains(shielded.prefix) shouldBe false
+        stripped.contains("#nostr") shouldBe false
+    }
+
+    @Test
+    fun `missingMarkerIndices reports dropped entities`() {
+        val shielded = shieldNoteText("Hola #nostr mira https://example.com")
+        shielded.slots.size shouldBe 2
+
+        missingMarkerIndices(shielded.payload, shielded.prefix, shielded.slots.size) shouldBe emptyList()
+        missingMarkerIndices("Hello world", shielded.prefix, shielded.slots.size) shouldBe listOf(0, 1)
+        missingMarkerIndices("Hello world", shielded.prefix, slotCount = 0) shouldBe emptyList()
+    }
+
+    @Test
+    fun `missingMarkerIndices tolerates lowercase markers with spaces`() {
+        val shielded = shieldNoteText("Hola #nostr")
+        val mangled = shielded.payload.replace(
+            "${shielded.prefix}0${shielded.prefix}",
+            "${shielded.prefix.lowercase()} 0 ${shielded.prefix.lowercase()}",
+        )
+
+        missingMarkerIndices(mangled, shielded.prefix, shielded.slots.size) shouldBe emptyList()
+    }
+
+    @Test
     fun `normalizeLanguage resolves base language`() {
         normalizeLanguage("zh-CN").base shouldBe "zh"
         normalizeLanguage("en_US").base shouldBe "en"

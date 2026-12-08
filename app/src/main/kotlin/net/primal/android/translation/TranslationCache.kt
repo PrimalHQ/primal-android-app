@@ -7,9 +7,10 @@ import javax.inject.Singleton
  * Bounded in-memory LRU cache for translation results.
  *
  * Entries are keyed by shielded-payload hash + target language + provider
- * endpoint, so switching provider or language never serves a stale result.
- * The cache is deliberately not persisted: translated note text should not
- * be written to disk, and entries are cheap to recompute.
+ * scope (provider mode and endpoint), so switching provider or language
+ * never serves a stale result. The cache is deliberately not persisted:
+ * translated note text should not be written to disk, and entries are
+ * cheap to recompute.
  */
 @Singleton
 class TranslationCache @Inject constructor() {
@@ -18,6 +19,8 @@ class TranslationCache @Inject constructor() {
         /** Translated shielded payload; null marks a same-language verdict. */
         val translatedPayload: String?,
         val sourceLanguage: String?,
+        /** Provider that produced this entry, so cached results keep their attribution. */
+        val provider: TranslationProviderKind = TranslationProviderKind.LibreTranslate,
     )
 
     private val entries = LinkedHashMap<String, Entry>(INITIAL_CAPACITY, LOAD_FACTOR, true)
@@ -62,7 +65,7 @@ class TranslationCache @Inject constructor() {
         private const val INITIAL_CAPACITY = 16
         private const val LOAD_FACTOR = 0.75f
 
-        fun cacheKey(payload: String, targetLanguage: String, endpoint: String): String =
-            "${hashText(payload)}:$targetLanguage:${hashText(endpoint)}"
+        fun cacheKey(payload: String, targetLanguage: String, providerScope: String): String =
+            "${hashText(payload)}:$targetLanguage:${hashText(providerScope)}"
     }
 }

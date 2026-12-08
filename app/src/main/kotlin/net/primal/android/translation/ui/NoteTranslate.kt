@@ -22,6 +22,7 @@ import net.primal.android.R
 import net.primal.android.core.compose.preview.PrimalPreview
 import net.primal.android.theme.AppTheme
 import net.primal.android.theme.domain.PrimalTheme
+import net.primal.android.translation.TranslationProviderKind
 import net.primal.android.translation.languageDisplayName
 
 /**
@@ -146,7 +147,7 @@ private fun TranslatedRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = translatedFromText(sourceLanguage = state.sourceLanguage),
+            text = translatedFromText(sourceLanguage = state.sourceLanguage, provider = state.provider),
             style = AppTheme.typography.bodySmall,
             color = AppTheme.extraColorScheme.onSurfaceVariantAlt1,
         )
@@ -212,12 +213,22 @@ private fun FailedRow(
 }
 
 @Composable
-private fun translatedFromText(sourceLanguage: String?): String =
-    if (sourceLanguage.isNullOrBlank()) {
-        stringResource(id = R.string.feed_translated)
-    } else {
-        stringResource(id = R.string.feed_translated_from, languageDisplayName(sourceLanguage))
+private fun translatedFromText(sourceLanguage: String?, provider: TranslationProviderKind?): String {
+    val onDevice = provider == TranslationProviderKind.OnDevice
+    return when {
+        sourceLanguage.isNullOrBlank() && onDevice ->
+            stringResource(id = R.string.feed_translated_on_device)
+
+        sourceLanguage.isNullOrBlank() ->
+            stringResource(id = R.string.feed_translated)
+
+        onDevice ->
+            stringResource(id = R.string.feed_translated_from_on_device, languageDisplayName(sourceLanguage))
+
+        else ->
+            stringResource(id = R.string.feed_translated_from, languageDisplayName(sourceLanguage))
     }
+}
 
 @Composable
 private fun TranslateTextButton(
@@ -258,6 +269,7 @@ fun PreviewNoteTranslateTranslated() {
                 status = NoteTranslationViewModel.Status.Translated,
                 translatedText = "Hello world",
                 sourceLanguage = "es",
+                provider = TranslationProviderKind.OnDevice,
                 showingTranslation = true,
             ),
             onTranslateClick = {},

@@ -15,6 +15,7 @@ import net.primal.android.settings.translation.TranslationSettingsContract.UiSta
 import net.primal.android.translation.LibreTranslateProvider
 import net.primal.android.translation.NoteTranslationRepository
 import net.primal.android.translation.TranslationPreferences
+import net.primal.android.translation.TranslationProviderMode
 import net.primal.android.translation.asTranslationPreferences
 import net.primal.android.user.accounts.active.ActiveAccountStore
 import net.primal.android.user.repository.UserRepository
@@ -38,6 +39,7 @@ class TranslationSettingsViewModel @Inject constructor(
     init {
         observeEvents()
         observeUserAccount()
+        observeOnDeviceAvailability()
     }
 
     private fun observeEvents() {
@@ -46,6 +48,7 @@ class TranslationSettingsViewModel @Inject constructor(
                 when (it) {
                     is UiEvent.UpdateTargetLanguage -> handleTargetLanguageUpdate(it)
                     is UiEvent.UpdateAutoTranslate -> handleAutoTranslateUpdate(it)
+                    is UiEvent.UpdateProviderMode -> handleProviderModeUpdate(it)
                     is UiEvent.UpdateProviderUrl -> setState {
                         copy(providerUrl = it.url, providerUrlError = false, testState = TestState.Idle)
                     }
@@ -71,6 +74,7 @@ class TranslationSettingsViewModel @Inject constructor(
                     copy(
                         targetLanguage = preferences.targetLanguage,
                         autoTranslate = preferences.autoTranslate,
+                        providerMode = preferences.providerMode,
                         // Keep in-progress edits; only seed fields once.
                         providerUrl = providerUrl.ifEmpty { preferences.providerUrl },
                         providerApiKey = providerApiKey.ifEmpty { preferences.providerApiKey },
@@ -97,6 +101,21 @@ class TranslationSettingsViewModel @Inject constructor(
         }
     }
 
+    private fun observeOnDeviceAvailability() =
+        viewModelScope.launch {
+            val available = translationRepository.isOnDeviceTranslationSupported()
+            setState { copy(onDeviceAvailable = available) }
+        }
+
+    private fun handleProviderModeUpdate(event: UiEvent.UpdateProviderMode) {
+        setState { copy(providerMode = event.mode, testState = TestState.Idle) }
+        viewModelScope.launch {
+            userRepository.updateContentDisplaySettings(userId = activeAccountStore.activeUserId()) {
+                copy(translationProviderMode = event.mode.storageValue)
+            }
+        }
+    }
+
     private fun handleSaveProvider() {
         val state = _uiState.value
         val url = LibreTranslateProvider.normalizeLibreEndpoint(state.providerUrl)
@@ -118,7 +137,9 @@ class TranslationSettingsViewModel @Inject constructor(
     private fun handleTestProvider() {
         val state = _uiState.value
         val url = LibreTranslateProvider.normalizeLibreEndpoint(state.providerUrl)
-        if (!LibreTranslateProvider.isValidLibreEndpoint(url)) {
+        val urlInvalid = url.isNotEmpty() && !LibreTranslateProvider.isValidLibreEndpoint(url)
+        val serverRequired = state.providerMode == TranslationProviderMode.LibreOnly && url.isEmpty()
+        if (urlInvalid || serverRequired) {
             setState { copy(providerUrlError = true, testState = TestState.Failed) }
             return
         }
@@ -129,6 +150,7 @@ class TranslationSettingsViewModel @Inject constructor(
                 autoTranslate = state.autoTranslate,
                 providerUrl = url,
                 providerApiKey = state.providerApiKey.trim(),
+                providerMode = state.providerMode,
             )
             translationRepository.testProvider(preferences)
                 .onSuccess { sample -> setState { copy(testState = TestState.Success(sample)) } }

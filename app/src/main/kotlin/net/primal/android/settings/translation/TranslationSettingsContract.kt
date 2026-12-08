@@ -1,10 +1,14 @@
 package net.primal.android.settings.translation
 
+import net.primal.android.translation.TranslationProviderMode
+
 interface TranslationSettingsContract {
 
     data class UiState(
         val targetLanguage: String = "",
         val autoTranslate: Boolean = false,
+        val providerMode: TranslationProviderMode = TranslationProviderMode.Auto,
+        val onDeviceAvailable: Boolean = false,
         val providerUrl: String = "",
         val providerApiKey: String = "",
         val providerUrlError: Boolean = false,
@@ -22,6 +26,7 @@ interface TranslationSettingsContract {
     sealed class UiEvent {
         data class UpdateTargetLanguage(val languageTag: String) : UiEvent()
         data class UpdateAutoTranslate(val enabled: Boolean) : UiEvent()
+        data class UpdateProviderMode(val mode: TranslationProviderMode) : UiEvent()
         data class UpdateProviderUrl(val url: String) : UiEvent()
         data class UpdateProviderApiKey(val apiKey: String) : UiEvent()
         data object SaveProvider : UiEvent()

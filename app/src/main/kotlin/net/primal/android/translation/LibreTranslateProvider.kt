@@ -25,36 +25,15 @@ import kotlinx.serialization.json.put
 import net.primal.core.networking.factory.HttpClientFactory
 import net.primal.core.utils.runCatching
 
-data class ProviderResult(
-    val text: String,
-    val sourceLanguage: String?,
-)
-
-class TranslationProviderException(
-    message: String,
-    cause: Throwable? = null,
-) : Exception(message, cause)
-
-/**
- * A translation backend. Implementations receive shielded text only (see
- * [shieldNoteText]); raw note entities never reach a provider.
- */
-interface TranslationProvider {
-    suspend fun translate(
-        text: String,
-        sourceLanguage: String?,
-        targetLanguage: String,
-        preferences: TranslationPreferences,
-    ): ProviderResult
-}
-
 /**
  * LibreTranslate-compatible provider.
  *
  * There is no bundled endpoint and no bundled API key: the user configures
- * their own (self-hosted or public) instance in settings, and translation
- * stays unavailable until they do. Only documented API surface is used
- * (`POST /translate`); no undocumented third-party endpoints.
+ * their own (self-hosted or public) instance in settings. In automatic mode
+ * this provider is the fallback for notes the on-device provider cannot
+ * handle; in server-only mode it is the only provider. Only documented API
+ * surface is used (`POST /translate`); no undocumented third-party
+ * endpoints.
  *
  * The HTTP client intentionally does not install the default logging
  * configuration, so note text is never written to logs.

@@ -18,6 +18,8 @@ data class ContentDisplaySettings(
     val translationProviderUrl: String = "",
     /** Optional API key for the configured translation endpoint. Stored only on this device. */
     val translationProviderApiKey: String = "",
+    /** Translation provider mode: "auto" (on-device first) or "libre_only" (server only). */
+    val translationProviderMode: String = "auto",
 ) {
     companion object {
         const val AUTO_PLAY_VIDEO_NEVER = 0

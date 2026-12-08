@@ -103,22 +103,49 @@ fun shieldNoteText(text: String): ShieldedText {
     return ShieldedText(payload = payload, slots = slots, prefix = prefix)
 }
 
+/**
+ * Matches a shield marker in translated text. Tolerates providers that
+ * lowercase the marker or insert a space around the index; the prefix is
+ * absent from the source text, so this cannot false-positive on restored
+ * entity content.
+ */
+private fun shieldMarkerRegex(prefix: String): Regex = Regex(
+    pattern = "${Regex.escape(prefix)}\\s*(\\d+)\\s*${Regex.escape(prefix)}",
+    option = RegexOption.IGNORE_CASE,
+)
+
 fun restoreNoteText(payload: String, slots: List<String>, prefix: String): String {
     if (slots.isEmpty()) return payload
 
-    // Tolerate providers that lowercase the marker or insert a space around
-    // the index; the prefix is absent from the source text, so this cannot
-    // false-positive on restored entity content.
-    val marker = Regex(
-        pattern = "${Regex.escape(prefix)}\\s*(\\d+)\\s*${Regex.escape(prefix)}",
-        option = RegexOption.IGNORE_CASE,
-    )
-
-    return marker.replace(payload) { match ->
+    return shieldMarkerRegex(prefix).replace(payload) { match ->
         val index = match.groupValues[1].toIntOrNull()
         if (index != null && index in slots.indices) slots[index] else match.value
     }
 }
+
+/**
+ * Slot indices whose markers are missing from a translated payload, i.e.
+ * entities the provider dropped or mangled beyond recognition. Used to
+ * reject on-device results that lost entities so the chain can fall back
+ * instead of rendering a note with missing mentions or links.
+ */
+fun missingMarkerIndices(translatedPayload: String, prefix: String, slotCount: Int): List<Int> {
+    if (slotCount == 0) return emptyList()
+    val found = shieldMarkerRegex(prefix).findAll(translatedPayload)
+        .mapNotNull { it.groupValues[1].toIntOrNull() }
+        .toSet()
+    return (0 until slotCount).filter { it !in found }
+}
+
+private val SHIELD_MARKER_PATTERN = Regex(pattern = "NTX[0-9a-fA-F]{8}X*\\d+NTX[0-9a-fA-F]{8}X*")
+
+/**
+ * Removes shield markers from a payload, leaving the prose. Used for
+ * on-device language detection, where marker tokens would only add noise.
+ * Markers have the shape produced by [shieldNoteText]: `NTX` + 8 hex hash
+ * characters + optional `X` padding, the slot index, then the prefix again.
+ */
+fun stripShieldMarkers(payload: String): String = SHIELD_MARKER_PATTERN.replace(payload, " ")
 
 fun countLetters(text: String): Int = LETTER.findAll(text).count()
 
