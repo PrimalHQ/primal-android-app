@@ -133,7 +133,8 @@ class OnDeviceTranslationProvider @Inject constructor(
     }
 
     @RequiresApi(Build.VERSION_CODES.S)
-    private fun translationManager(): TranslationManager? = context.getSystemService(TranslationManager::class.java)
+    private fun translationManager(): TranslationManager? =
+        runCatching { context.getSystemService(TranslationManager::class.java) }.getOrNull()
 
     @RequiresApi(Build.VERSION_CODES.S)
     private fun detectLanguage(text: String): DetectedLanguage? {
@@ -215,10 +216,14 @@ class OnDeviceTranslationProvider @Inject constructor(
 
     @RequiresApi(Build.VERSION_CODES.S)
     private suspend fun createTranslator(manager: TranslationManager, capability: OnDeviceCapability): Translator {
-        val translationContext = TranslationContext.Builder(
-            TranslationSpec(ULocale.forLanguageTag(capability.sourceTag), TranslationSpec.DATA_FORMAT_TEXT),
-            TranslationSpec(ULocale.forLanguageTag(capability.targetTag), TranslationSpec.DATA_FORMAT_TEXT),
-        ).build()
+        val translationContext = runCatching {
+            TranslationContext.Builder(
+                TranslationSpec(ULocale.forLanguageTag(capability.sourceTag), TranslationSpec.DATA_FORMAT_TEXT),
+                TranslationSpec(ULocale.forLanguageTag(capability.targetTag), TranslationSpec.DATA_FORMAT_TEXT),
+            ).build()
+        }.getOrElse { error ->
+            throw TranslationProviderException("Could not create an on-device translator", error)
+        }
 
         val translator = withTimeoutOrNull(CREATE_TRANSLATOR_TIMEOUT_MS) {
             suspendCancellableCoroutine { continuation ->
