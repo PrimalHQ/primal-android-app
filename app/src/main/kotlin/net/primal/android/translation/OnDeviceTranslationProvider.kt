@@ -1,21 +1,22 @@
 package net.primal.android.translation
 
 import android.content.Context
+import android.icu.util.ULocale
 import android.os.Build
 import android.os.CancellationSignal
-import android.view.textclassifier.TextClassifierManager
+import android.view.textclassifier.TextClassificationManager
 import android.view.textclassifier.TextLanguage
 import android.view.translation.TranslationCapability
 import android.view.translation.TranslationContext
 import android.view.translation.TranslationManager
 import android.view.translation.TranslationRequest
 import android.view.translation.TranslationRequestValue
+import android.view.translation.TranslationResponse
 import android.view.translation.TranslationResponseValue
 import android.view.translation.TranslationSpec
 import android.view.translation.Translator
 import androidx.annotation.RequiresApi
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
@@ -24,6 +25,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import net.primal.core.utils.getOrDefault
 import net.primal.core.utils.getOrElse
 import net.primal.core.utils.runCatching
 
@@ -50,6 +52,8 @@ class OnDeviceTranslationProvider @Inject constructor(
 
     private val stateMutex = Mutex()
     private var cachedCapabilities: CachedCapabilities? = null
+
+    @RequiresApi(Build.VERSION_CODES.S)
     private val translators = LinkedHashMap<String, Translator>()
 
     override suspend fun applicability(
@@ -129,12 +133,11 @@ class OnDeviceTranslationProvider @Inject constructor(
     }
 
     @RequiresApi(Build.VERSION_CODES.S)
-    private fun translationManager(): TranslationManager? =
-        context.getSystemService(TranslationManager::class.java)
+    private fun translationManager(): TranslationManager? = context.getSystemService(TranslationManager::class.java)
 
-    @RequiresApi(Build.VERSION_CODES.Q)
+    @RequiresApi(Build.VERSION_CODES.S)
     private fun detectLanguage(text: String): DetectedLanguage? {
-        val classifier = context.getSystemService(TextClassifierManager::class.java)?.textClassifier
+        val classifier = context.getSystemService(TextClassificationManager::class.java)?.textClassifier
             ?: return null
         val detectionText = stripShieldMarkers(text)
         if (detectionText.isBlank()) return null
@@ -185,10 +188,7 @@ class OnDeviceTranslationProvider @Inject constructor(
         )
 
     @RequiresApi(Build.VERSION_CODES.S)
-    private suspend fun obtainTranslator(
-        manager: TranslationManager,
-        capability: OnDeviceCapability,
-    ): Translator {
+    private suspend fun obtainTranslator(manager: TranslationManager, capability: OnDeviceCapability): Translator {
         val key = translatorKey(capability)
         stateMutex.withLock {
             val cached = translators[key]
@@ -214,19 +214,10 @@ class OnDeviceTranslationProvider @Inject constructor(
     }
 
     @RequiresApi(Build.VERSION_CODES.S)
-    private suspend fun createTranslator(
-        manager: TranslationManager,
-        capability: OnDeviceCapability,
-    ): Translator {
+    private suspend fun createTranslator(manager: TranslationManager, capability: OnDeviceCapability): Translator {
         val translationContext = TranslationContext.Builder(
-            TranslationSpec.Builder(
-                Locale.forLanguageTag(capability.sourceTag),
-                TranslationSpec.DATA_FORMAT_TEXT,
-            ).build(),
-            TranslationSpec.Builder(
-                Locale.forLanguageTag(capability.targetTag),
-                TranslationSpec.DATA_FORMAT_TEXT,
-            ).build(),
+            TranslationSpec(ULocale.forLanguageTag(capability.sourceTag), TranslationSpec.DATA_FORMAT_TEXT),
+            TranslationSpec(ULocale.forLanguageTag(capability.targetTag), TranslationSpec.DATA_FORMAT_TEXT),
         ).build()
 
         val translator = withTimeoutOrNull(CREATE_TRANSLATOR_TIMEOUT_MS) {
@@ -258,7 +249,7 @@ class OnDeviceTranslationProvider @Inject constructor(
     @RequiresApi(Build.VERSION_CODES.S)
     private suspend fun translateWith(translator: Translator, text: String): String {
         val request = TranslationRequest.Builder()
-            .addTranslationRequestValue(TranslationRequestValue.forText(text))
+            .setTranslationRequestValues(listOf(TranslationRequestValue.forText(text)))
             .build()
 
         val translated = withTimeoutOrNull(TRANSLATE_TIMEOUT_MS) {
@@ -267,7 +258,10 @@ class OnDeviceTranslationProvider @Inject constructor(
                 continuation.invokeOnCancellation { cancellationSignal.cancel() }
                 runCatching {
                     translator.translate(request, cancellationSignal, context.mainExecutor) { response ->
-                        val value = response?.getTranslationResponseValue(0)
+                        val value = response
+                            ?.takeIf { it.translationStatus == TranslationResponse.TRANSLATION_STATUS_SUCCESS }
+                            ?.translationResponseValues
+                            ?.get(0)
                         val resultText = value
                             ?.takeIf { it.statusCode == TranslationResponseValue.STATUS_SUCCESS }
                             ?.text

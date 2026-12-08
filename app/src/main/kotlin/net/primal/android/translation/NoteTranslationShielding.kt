@@ -109,12 +109,17 @@ fun shieldNoteText(text: String): ShieldedText {
  * absent from the source text, so this cannot false-positive on restored
  * entity content.
  */
-private fun shieldMarkerRegex(prefix: String): Regex = Regex(
-    pattern = "${Regex.escape(prefix)}\\s*(\\d+)\\s*${Regex.escape(prefix)}",
-    option = RegexOption.IGNORE_CASE,
-)
+private fun shieldMarkerRegex(prefix: String): Regex =
+    Regex(
+        pattern = "${Regex.escape(prefix)}\\s*(\\d+)\\s*${Regex.escape(prefix)}",
+        option = RegexOption.IGNORE_CASE,
+    )
 
-fun restoreNoteText(payload: String, slots: List<String>, prefix: String): String {
+fun restoreNoteText(
+    payload: String,
+    slots: List<String>,
+    prefix: String,
+): String {
     if (slots.isEmpty()) return payload
 
     return shieldMarkerRegex(prefix).replace(payload) { match ->
@@ -129,7 +134,11 @@ fun restoreNoteText(payload: String, slots: List<String>, prefix: String): Strin
  * reject on-device results that lost entities so the chain can fall back
  * instead of rendering a note with missing mentions or links.
  */
-fun missingMarkerIndices(translatedPayload: String, prefix: String, slotCount: Int): List<Int> {
+fun missingMarkerIndices(
+    translatedPayload: String,
+    prefix: String,
+    slotCount: Int,
+): List<Int> {
     if (slotCount == 0) return emptyList()
     val found = shieldMarkerRegex(prefix).findAll(translatedPayload)
         .mapNotNull { it.groupValues[1].toIntOrNull() }

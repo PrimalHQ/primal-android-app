@@ -11,11 +11,11 @@ import net.primal.android.translation.OnDeviceTranslationProvider
 import net.primal.android.translation.TranslationProvider
 
 @Qualifier
-@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.FUNCTION, AnnotationTarget.VALUE_PARAMETER)
 annotation class OnDeviceProvider
 
 @Qualifier
-@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.FUNCTION, AnnotationTarget.VALUE_PARAMETER)
 annotation class LibreProvider
 
 @Module

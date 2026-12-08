@@ -326,8 +326,7 @@ class NoteTranslationRepository @Inject constructor(
     }
 
     @Synchronized
-    fun wasTranslated(noteId: String, targetLanguage: String): Boolean =
-        translatedNotes[noteId] == targetLanguage
+    fun wasTranslated(noteId: String, targetLanguage: String): Boolean = translatedNotes[noteId] == targetLanguage
 
     private fun providerFor(kind: TranslationProviderKind): TranslationProvider =
         when (kind) {

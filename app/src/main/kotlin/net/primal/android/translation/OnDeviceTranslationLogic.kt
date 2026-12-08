@@ -69,7 +69,8 @@ fun decideOnDeviceApplicability(
     return when (capability.state) {
         OnDeviceCapabilityState.OnDevice,
         OnDeviceCapabilityState.Downloading,
-        OnDeviceCapabilityState.AvailableToDownload -> ProviderApplicability.Applicable(
+        OnDeviceCapabilityState.AvailableToDownload,
+        -> ProviderApplicability.Applicable(
             sourceLanguage = detected.tag,
         )
 
@@ -117,7 +118,11 @@ private const val BASE_MATCH = 1
 private const val SCRIPT_MATCH = 2
 private const val EXACT_MATCH = 3
 
-private fun pairMatchScore(capability: OnDeviceCapability, sourceTag: String, targetTag: String): Int {
+private fun pairMatchScore(
+    capability: OnDeviceCapability,
+    sourceTag: String,
+    targetTag: String,
+): Int {
     val sourceScore = tagMatchScore(capabilityTag = capability.sourceTag, requestedTag = sourceTag)
     val targetScore = tagMatchScore(capabilityTag = capability.targetTag, requestedTag = targetTag)
     return if (sourceScore == NO_MATCH || targetScore == NO_MATCH) NO_MATCH else sourceScore + targetScore

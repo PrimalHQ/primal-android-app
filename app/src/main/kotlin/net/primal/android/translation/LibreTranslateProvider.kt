@@ -133,15 +133,16 @@ class LibreTranslateProvider @Inject constructor() : TranslationProvider {
             sourceLanguage: String?,
             targetLanguage: String,
             apiKey: String,
-        ): JsonObject = buildJsonObject {
-            put("q", text)
-            put("source", sourceLanguage?.let { toLibreLanguageCode(it) } ?: "auto")
-            put("target", toLibreLanguageCode(targetLanguage))
-            put("format", "text")
-            if (apiKey.isNotBlank()) {
-                put("api_key", apiKey)
+        ): JsonObject =
+            buildJsonObject {
+                put("q", text)
+                put("source", sourceLanguage?.let { toLibreLanguageCode(it) } ?: "auto")
+                put("target", toLibreLanguageCode(targetLanguage))
+                put("format", "text")
+                if (apiKey.isNotBlank()) {
+                    put("api_key", apiKey)
+                }
             }
-        }
 
         fun parseLibreResponse(body: String): ProviderResult {
             val root = runCatching { providerJson.parseToJsonElement(body).jsonObject }.getOrNull()

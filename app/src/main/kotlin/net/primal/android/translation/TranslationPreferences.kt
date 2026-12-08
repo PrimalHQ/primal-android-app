@@ -37,8 +37,7 @@ data class TranslationPreferences(
     val isLibreConfigured: Boolean
         get() = providerUrl.isNotBlank()
 
-    fun resolveTargetLanguage(): String =
-        normalizeLanguage(targetLanguage.ifBlank { deviceLanguageTag() }).full
+    fun resolveTargetLanguage(): String = normalizeLanguage(targetLanguage.ifBlank { deviceLanguageTag() }).full
 }
 
 fun ContentDisplaySettings.asTranslationPreferences(): TranslationPreferences =

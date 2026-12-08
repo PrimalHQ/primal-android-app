@@ -161,10 +161,7 @@ private fun TranslationIntroSection(
 }
 
 @Composable
-private fun ProviderModeSection(
-    state: TranslationSettingsContract.UiState,
-    eventPublisher: (UiEvent) -> Unit,
-) {
+private fun ProviderModeSection(state: TranslationSettingsContract.UiState, eventPublisher: (UiEvent) -> Unit) {
     Text(
         text = stringResource(id = R.string.settings_translation_provider_title),
         style = AppTheme.typography.titleMedium,
@@ -229,10 +226,7 @@ private fun ProviderModeItem(
 }
 
 @Composable
-private fun ProviderFieldsSection(
-    state: TranslationSettingsContract.UiState,
-    eventPublisher: (UiEvent) -> Unit,
-) {
+private fun ProviderFieldsSection(state: TranslationSettingsContract.UiState, eventPublisher: (UiEvent) -> Unit) {
     Text(
         text = stringResource(id = R.string.settings_translation_server_title),
         style = AppTheme.typography.titleMedium,
@@ -292,10 +286,7 @@ private fun ProviderFieldsSection(
 }
 
 @Composable
-private fun ProviderActionsSection(
-    state: TranslationSettingsContract.UiState,
-    eventPublisher: (UiEvent) -> Unit,
-) {
+private fun ProviderActionsSection(state: TranslationSettingsContract.UiState, eventPublisher: (UiEvent) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -342,10 +333,7 @@ private fun ProviderActionsSection(
 }
 
 @Composable
-private fun CacheSection(
-    state: TranslationSettingsContract.UiState,
-    eventPublisher: (UiEvent) -> Unit,
-) {
+private fun CacheSection(state: TranslationSettingsContract.UiState, eventPublisher: (UiEvent) -> Unit) {
     SettingsItem(
         headlineText = stringResource(id = R.string.settings_translation_clear_cache),
         supportText = if (state.cacheCleared) {

@@ -167,10 +167,7 @@ private fun TranslatedRow(
 }
 
 @Composable
-private fun NotConfiguredRow(
-    modifier: Modifier = Modifier,
-    onOpenSettingsClick: (() -> Unit)? = null,
-) {
+private fun NotConfiguredRow(modifier: Modifier = Modifier, onOpenSettingsClick: (() -> Unit)? = null) {
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
@@ -191,10 +188,7 @@ private fun NotConfiguredRow(
 }
 
 @Composable
-private fun FailedRow(
-    onTranslateClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun FailedRow(onTranslateClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,

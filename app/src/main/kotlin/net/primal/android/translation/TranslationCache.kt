@@ -65,7 +65,10 @@ class TranslationCache @Inject constructor() {
         private const val INITIAL_CAPACITY = 16
         private const val LOAD_FACTOR = 0.75f
 
-        fun cacheKey(payload: String, targetLanguage: String, providerScope: String): String =
-            "${hashText(payload)}:$targetLanguage:${hashText(providerScope)}"
+        fun cacheKey(
+            payload: String,
+            targetLanguage: String,
+            providerScope: String,
+        ): String = "${hashText(payload)}:$targetLanguage:${hashText(providerScope)}"
     }
 }
