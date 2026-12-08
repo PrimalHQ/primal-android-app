@@ -156,14 +156,14 @@ class OnDeviceTranslationProvider @Inject constructor(
             ?.takeIf { detectionText.isNotBlank() }
             ?.let { runCatching { it.detectLanguage(TextLanguage.Request.Builder(detectionText).build()) }.getOrNull() }
             ?.takeIf { it.localeHypothesisCount > 0 }
-        val locale = result?.getLocale(0)
-        val tag = locale?.toLanguageTag()
-        return if (result == null || locale == null || tag.isNullOrBlank() ||
-            tag.equals(UNDETERMINED_LANGUAGE, ignoreCase = true)
-        ) {
-            null
-        } else {
-            DetectedLanguage(tag = tag, confidence = result.getConfidenceScore(locale))
+        return result?.let { detection ->
+            val locale = detection.getLocale(0)
+            val tag = locale.toLanguageTag()
+            if (tag.isBlank() || tag.equals(UNDETERMINED_LANGUAGE, ignoreCase = true)) {
+                null
+            } else {
+                DetectedLanguage(tag = tag, confidence = detection.getConfidenceScore(locale))
+            }
         }
     }
 

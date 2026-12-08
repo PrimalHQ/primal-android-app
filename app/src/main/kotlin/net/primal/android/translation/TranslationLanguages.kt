@@ -2,8 +2,6 @@ package net.primal.android.translation
 
 import java.util.Locale
 
-data class NormalizedLanguage(val full: String, val base: String)
-
 fun normalizeLanguage(tag: String): NormalizedLanguage {
     val cleaned = tag.trim().replace('_', '-')
     if (cleaned.isEmpty()) return NormalizedLanguage(full = "en", base = "en")

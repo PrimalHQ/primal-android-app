@@ -21,6 +21,9 @@ data class ShieldedText(
     val prefix: String,
 )
 
+/** A BCP-47 language tag normalized for comparison: [full] tag and its [base] language. */
+data class NormalizedLanguage(val full: String, val base: String)
+
 private const val BECH32 = "[qpzry9x8gf2tvdw0s3jn54khce6mua7l]"
 
 private val ENTITY_PATTERNS: List<Regex> = listOf(
