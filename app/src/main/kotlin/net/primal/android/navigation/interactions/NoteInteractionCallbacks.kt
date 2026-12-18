@@ -11,4 +11,5 @@ data class NoteInteractionCallbacks(
     val onMediaClick: (event: MediaClickEvent) -> Unit,
     val onEventReactionsClick: (eventId: String, initialTab: ReactionType, articleATag: String?) -> Unit,
     val onPayInvoiceClick: (event: InvoicePayClickEvent) -> Unit,
+    val onNoteTranslateClick: ((noteNevent: String) -> Unit)? = null,
 )
