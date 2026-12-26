@@ -135,6 +135,8 @@ private fun ContentDisplaySettingsScreen(
                         eventPublisher(UiEvent.UpdateShowFocusMode(enabled = !state.focusMode))
                     },
                 )
+
+                TranslationSettingsSection()
             }
         },
     )

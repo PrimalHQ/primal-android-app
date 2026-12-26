@@ -20,6 +20,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -73,7 +74,10 @@ import net.primal.android.notes.feed.model.toNoteContentUi
 import net.primal.android.notes.feed.note.NoteContract.UiEvent
 import net.primal.android.notes.feed.note.ui.FeedNoteActionsRow
 import net.primal.android.notes.feed.note.ui.FeedNoteHeader
+import net.primal.android.notes.feed.note.ui.LocalNoteContentOverride
 import net.primal.android.notes.feed.note.ui.NoteContent
+import net.primal.android.notes.translation.NoteTranslationControls
+import net.primal.android.notes.translation.rememberNoteTranslationState
 import net.primal.android.notes.feed.note.ui.NoteDropdownMenuIcon
 import net.primal.android.notes.feed.note.ui.NoteSurfaceCard
 import net.primal.android.notes.feed.note.ui.RepostedNotice
@@ -567,6 +571,12 @@ private fun FeedNote(
                     },
                 )
 
+                val translationState = rememberNoteTranslationState(
+                    noteId = data.postId,
+                    noteText = data.content,
+                    kind = data.kind,
+                )
+
                 val postAuthorGuessHeight = with(LocalDensity.current) { 128.dp.toPx() }
                 val launchRippleEffect: (Offset) -> Unit = {
                     uiScope.launch {
@@ -576,37 +586,52 @@ private fun FeedNote(
                     }
                 }
 
-                NoteContent(
+                CompositionLocalProvider(
+                    LocalNoteContentOverride provides translationState.translatedText,
+                ) {
+                    NoteContent(
+                        modifier = Modifier
+                            .padding(horizontal = if (fullWidthContent && !forceContentIndent) 10.dp else 8.dp)
+                            .padding(start = contentIndentDp)
+                            .padding(
+                                top = if ((fullWidthContent && !forceContentIndent) || !headerSingleLine) {
+                                    10.dp
+                                } else {
+                                    5.dp
+                                },
+                            ),
+                        data = remember(data, expanded) {
+                            if (!expanded && data.feedNoteContent != null) {
+                                data.feedNoteContent
+                            } else {
+                                data.toNoteContentUi()
+                            }
+                        },
+                        rendered = if (expanded) null else data.feedNoteContentRendered,
+                        expanded = expanded,
+                        textSelectable = textSelectable,
+                        nestingCutOffLimit = nestingCutOffLimit,
+                        onClick = if (noteCallbacks.onNoteClick != null) {
+                            {
+                                launchRippleEffect(it)
+                                noteCallbacks.onNoteClick.invoke(data.postId)
+                            }
+                        } else {
+                            null
+                        },
+                        onUrlClick = { localUriHandler.openUriSafely(it) },
+                        couldAutoPlay = couldAutoPlay,
+                        noteCallbacks = noteCallbacks,
+                        onVideoSoundToggle = onVideoSoundToggle,
+                        onPollOptionSelected = onPollOptionSelected,
+                    )
+                }
+
+                NoteTranslationControls(
                     modifier = Modifier
                         .padding(horizontal = if (fullWidthContent && !forceContentIndent) 10.dp else 8.dp)
-                        .padding(start = contentIndentDp)
-                        .padding(
-                            top = if ((fullWidthContent && !forceContentIndent) || !headerSingleLine) 10.dp else 5.dp,
-                        ),
-                    data = remember(data, expanded) {
-                        if (!expanded && data.feedNoteContent != null) {
-                            data.feedNoteContent
-                        } else {
-                            data.toNoteContentUi()
-                        }
-                    },
-                    rendered = if (expanded) null else data.feedNoteContentRendered,
-                    expanded = expanded,
-                    textSelectable = textSelectable,
-                    nestingCutOffLimit = nestingCutOffLimit,
-                    onClick = if (noteCallbacks.onNoteClick != null) {
-                        {
-                            launchRippleEffect(it)
-                            noteCallbacks.onNoteClick.invoke(data.postId)
-                        }
-                    } else {
-                        null
-                    },
-                    onUrlClick = { localUriHandler.openUriSafely(it) },
-                    couldAutoPlay = couldAutoPlay,
-                    noteCallbacks = noteCallbacks,
-                    onVideoSoundToggle = onVideoSoundToggle,
-                    onPollOptionSelected = onPollOptionSelected,
+                        .padding(start = contentIndentDp),
+                    state = translationState,
                 )
 
                 if (isFeedLayout) {
