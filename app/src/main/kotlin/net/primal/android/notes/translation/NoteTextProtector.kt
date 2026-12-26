@@ -2,6 +2,9 @@ package net.primal.android.notes.translation
 
 object NoteTextProtector {
 
+    private const val DEFAULT_NAMESPACE = "PRIMALXLT"
+    private const val MIN_TRANSLATABLE_LETTERS = 3
+
     private val tokenPattern = Regex(
         pattern = listOf(
             """https?://[^\s<>"'\]]+""",
@@ -17,48 +20,60 @@ object NoteTextProtector {
         option = RegexOption.IGNORE_CASE,
     )
 
-    private val placeholderPattern = Regex(
-        pattern = """[\[\(]\s*[\[\(]?\s*T\s*(\d+)\s*[\]\)]\s*[\]\)]?""",
-        option = RegexOption.IGNORE_CASE,
-    )
-
     data class ProtectedText(
         val text: String,
         val tokens: List<String>,
-    )
+        val namespace: String = DEFAULT_NAMESPACE,
+    ) {
+        fun placeholder(index: Int): String = "${namespace}${index}XLT"
+    }
+
+    private fun chooseNamespace(source: String): String {
+        var ns = DEFAULT_NAMESPACE
+        val upper = source.uppercase()
+        while (upper.contains(ns)) ns += "Q"
+        return ns
+    }
 
     fun protect(source: String): ProtectedText {
+        val ns = chooseNamespace(source)
         val tokens = mutableListOf<String>()
         val protectedText = tokenPattern.replace(source) { match ->
             val index = tokens.size
             tokens += match.value
-            placeholder(index)
+            "${ns}${index}XLT"
         }
-        return ProtectedText(text = protectedText, tokens = tokens)
+        return ProtectedText(text = protectedText, tokens = tokens, namespace = ns)
     }
 
-    fun restore(translated: String, tokens: List<String>): String? {
-        val seen = IntArray(tokens.size)
+    fun restore(translated: String, protected: ProtectedText): String? {
+        if (protected.tokens.isEmpty()) return translated
+        val pattern = Regex(
+            pattern = "${Regex.escape(protected.namespace)}\\s*(\\d+)\\s*XLT",
+            option = RegexOption.IGNORE_CASE,
+        )
+        val seen = IntArray(protected.tokens.size)
         var unknown = false
-        val restored = placeholderPattern.replace(translated) { match ->
+        val restored = pattern.replace(translated) { match ->
             val index = match.groupValues[1].toIntOrNull()
-            if (index != null && index in tokens.indices) {
+            if (index != null && index in protected.tokens.indices) {
                 seen[index]++
-                tokens[index]
+                protected.tokens[index]
             } else {
                 unknown = true
                 match.value
             }
         }
         // a dropped or repeated placeholder means a link, mention or invoice went missing
-        val intact = tokens.isEmpty() || (!unknown && seen.all { it == 1 })
+        val intact = !unknown && seen.all { it == 1 }
         return if (intact) restored else null
     }
 
-    fun placeholder(index: Int): String = "[[T$index]]"
+    fun proseForDetection(source: String): String =
+        tokenPattern.replace(source, " ").trim()
 
     fun hasTranslatableText(source: String): Boolean {
         val stripped = tokenPattern.replace(source, " ")
-        return stripped.any { it.isLetter() }
+        return stripped.count { it.isLetter() } >= MIN_TRANSLATABLE_LETTERS
     }
 }

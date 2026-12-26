@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import net.primal.android.R
+import net.primal.android.core.compose.PrimalDefaults
 import net.primal.android.core.compose.PrimalSwitch
 import net.primal.android.core.compose.settings.SettingsItem
 import net.primal.android.notes.translation.NoteTranslationPreferences
@@ -130,6 +131,7 @@ private fun LibreTranslateFields(
         onValueChange = onUrlChange,
         enabled = enabled,
         singleLine = true,
+        colors = PrimalDefaults.outlinedTextFieldColors(),
         label = { Text(text = stringResource(id = R.string.settings_translation_libretranslate_url)) },
         supportingText = {
             Text(text = stringResource(id = R.string.settings_translation_libretranslate_url_hint))
@@ -144,6 +146,7 @@ private fun LibreTranslateFields(
         onValueChange = onApiKeyChange,
         enabled = enabled,
         singleLine = true,
+        colors = PrimalDefaults.outlinedTextFieldColors(),
         visualTransformation = PasswordVisualTransformation(),
         label = { Text(text = stringResource(id = R.string.settings_translation_libretranslate_key)) },
     )
@@ -157,6 +160,7 @@ private fun TranslationLanguageDialog(
     onLanguageSelected: (String) -> Unit,
 ) {
     AlertDialog(
+        containerColor = AppTheme.colorScheme.surfaceVariant,
         onDismissRequest = onDismiss,
         title = { Text(text = stringResource(id = R.string.settings_translation_language)) },
         text = {

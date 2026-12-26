@@ -1,5 +1,6 @@
 package net.primal.android.notes.translation
 
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 
@@ -20,6 +21,30 @@ class NetworkNoteTranslatorChunkTest {
         val chunks = NetworkNoteTranslator.chunk(text, maxChars = 60)
 
         join(chunks) shouldBe text
+    }
+
+    @Test
+    fun doesNotSplitInsideProtectedPlaceholder() {
+        val prefix = "a".repeat(94)
+        val text = "${prefix}PRIMALXLT0XLT trailing words"
+        val chunks = NetworkNoteTranslator.chunk(text, maxChars = 100)
+
+        chunks.none { it.text.endsWith("PRIMAL") || it.text.startsWith("XLT0XLT") } shouldBe true
+        join(chunks) shouldBe text
+    }
+
+    @Test
+    fun rejectsInvalidLibreTranslateUrls() {
+        NetworkNoteTranslator.normalizeLibreTranslateUrl("not-a-url").shouldBeNull()
+        NetworkNoteTranslator.normalizeLibreTranslateUrl("ftp://example.com").shouldBeNull()
+        NetworkNoteTranslator.normalizeLibreTranslateUrl("https://lt.example.com/") shouldBe "https://lt.example.com/translate"
+        NetworkNoteTranslator.normalizeLibreTranslateUrl("https://lt.example.com/translate") shouldBe "https://lt.example.com/translate"
+    }
+
+    @Test
+    fun detectsMyMemorySameLanguageResponses() {
+        NetworkNoteTranslator.isSameLanguageMessage("PLEASE SELECT TWO DISTINCT LANGUAGES") shouldBe true
+        NetworkNoteTranslator.isSameLanguageMessage("OK") shouldBe false
     }
 
     private fun join(chunks: List<TranslationChunk>): String =

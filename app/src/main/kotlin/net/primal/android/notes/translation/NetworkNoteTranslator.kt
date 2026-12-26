@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -16,6 +17,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 data class NetworkTranslation(
     val text: String,
     val detectedSourceLanguage: String?,
+    val sameLanguage: Boolean = false,
 )
 
 internal data class TranslationChunk(
@@ -24,7 +26,7 @@ internal data class TranslationChunk(
 )
 
 class NetworkNoteTranslator(
-    private val client: OkHttpClient = defaultClient(),
+    private val client: OkHttpClient = sharedClient,
 ) {
 
     private val json = Json {
@@ -54,7 +56,16 @@ class NetworkNoteTranslator(
     private fun translateMyMemory(text: String, targetLanguage: String): NetworkTranslation {
         val chunks = chunk(text, maxChars = MYMEMORY_CHUNK)
         val translated = StringBuilder()
+        var detectedLanguage: String? = null
+        var sameCount = 0
+        var translatedCount = 0
+
         chunks.forEachIndexed { index, chunk ->
+            if (chunk.text.isBlank()) {
+                if (index > 0) translated.append(chunk.separatorBefore)
+                translated.append(chunk.text)
+                return@forEachIndexed
+            }
             val url = MYMEMORY_ENDPOINT.toHttpUrl().newBuilder()
                 .addQueryParameter("q", chunk.text)
                 .addQueryParameter("langpair", "Autodetect|$targetLanguage")
@@ -62,16 +73,36 @@ class NetworkNoteTranslator(
             val body = get(url.toString())
             val root = json.parseToJsonElement(body) as? JsonObject
             val status = (root?.get("responseStatus") as? JsonPrimitive)?.contentOrNull
+            val details = (root?.get("responseDetails") as? JsonPrimitive)?.contentOrNull.orEmpty()
             val data = root?.get("responseData") as? JsonObject
             val piece = (data?.get("translatedText") as? JsonPrimitive)?.contentOrNull.orEmpty()
+
+            if (isSameLanguageMessage(details) || isSameLanguageMessage(piece)) {
+                sameCount++
+                if (index > 0) translated.append(chunk.separatorBefore)
+                translated.append(chunk.text)
+                return@forEachIndexed
+            }
+
             val failed = root == null || piece.isBlank() || (status != null && status != "200")
             if (failed) {
                 throw IOException("MyMemory translation failed")
             }
+
+            translatedCount++
+            if (detectedLanguage == null) {
+                detectedLanguage = (data?.get("detectedLanguage") as? JsonPrimitive)?.contentOrNull
+            }
             if (index > 0) translated.append(chunk.separatorBefore)
             translated.append(piece)
         }
-        return NetworkTranslation(text = translated.toString().trim(), detectedSourceLanguage = null)
+
+        val allSame = sameCount > 0 && translatedCount == 0
+        return NetworkTranslation(
+            text = translated.toString().trim(),
+            detectedSourceLanguage = detectedLanguage,
+            sameLanguage = allSame,
+        )
     }
 
     private fun translateLibreTranslate(
@@ -81,6 +112,7 @@ class NetworkNoteTranslator(
         apiKey: String,
     ): NetworkTranslation {
         val endpoint = normalizeLibreTranslateUrl(baseUrl)
+            ?: throw IOException("Invalid LibreTranslate URL")
         val payload = buildString {
             append('{')
             append("\"q\":").append(jsonString(text)).append(',')
@@ -121,10 +153,10 @@ class NetworkNoteTranslator(
 
     private fun execute(request: Request): String {
         client.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
-                throw IOException("Translation HTTP " + response.code)
+                throw IOException("Translation request failed with HTTP ${response.code}")
             }
+            val body = response.body?.string().orEmpty()
             if (body.length > MAX_RESPONSE_CHARS) {
                 throw IOException("Translation response too large")
             }
@@ -142,6 +174,10 @@ class NetworkNoteTranslator(
         private const val CALL_TIMEOUT_SECONDS = 25L
         private const val CONTROL_CHAR_LIMIT = 0x20
         private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
+        private val PLACEHOLDER_TOKEN = Regex("""PRIMALXLTQ*\d+XLT""", RegexOption.IGNORE_CASE)
+
+        val sharedClient: OkHttpClient by lazy { defaultClient() }
+        val shared: NetworkNoteTranslator by lazy { NetworkNoteTranslator(sharedClient) }
 
         fun defaultClient(): OkHttpClient =
             OkHttpClient.Builder()
@@ -150,12 +186,18 @@ class NetworkNoteTranslator(
                 .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .build()
 
-        fun normalizeLibreTranslateUrl(raw: String): String {
+        internal fun isSameLanguageMessage(message: String): Boolean =
+            message.contains("DISTINCT LANGUAGES", ignoreCase = true) ||
+                message.contains("SAME LANGUAGE", ignoreCase = true)
+
+        fun normalizeLibreTranslateUrl(raw: String): String? {
             var cleaned = raw.trim().trimEnd('/')
+            val parsed = cleaned.toHttpUrlOrNull() ?: return null
+            if (parsed.scheme != "https" && parsed.scheme != "http") return null
             if (cleaned.endsWith("/translate", ignoreCase = true)) {
                 cleaned = cleaned.dropLast("/translate".length).trimEnd('/')
             }
-            return cleaned + "/translate"
+            return "$cleaned/translate"
         }
 
         private fun libreTarget(targetLanguage: String): String {
@@ -177,10 +219,6 @@ class NetworkNoteTranslator(
                     current.clear()
                 }
                 if (line.length > maxChars) {
-                    if (current.isNotEmpty()) {
-                        chunks += wholeLines(current, chunks.isEmpty())
-                        current.clear()
-                    }
                     chunks += splitLongLine(line, maxChars, startsText = chunks.isEmpty())
                 } else {
                     if (current.isNotEmpty()) current.append('\n')
@@ -202,7 +240,15 @@ class NetworkNoteTranslator(
             val pieces = mutableListOf<TranslationChunk>()
             var start = 0
             while (start < line.length) {
-                val end = (start + maxChars).coerceAtMost(line.length)
+                var end = (start + maxChars).coerceAtMost(line.length)
+                if (end < line.length) {
+                    val spanning = PLACEHOLDER_TOKEN.findAll(line, start).firstOrNull {
+                        it.range.first < end && end <= it.range.last
+                    }
+                    if (spanning != null && spanning.range.first > start) {
+                        end = spanning.range.first
+                    }
+                }
                 // pieces of the same line are joined back without a line break
                 val separator = if (start > 0 || (startsText && pieces.isEmpty())) "" else "\n"
                 pieces += TranslationChunk(line.substring(start, end), separatorBefore = separator)

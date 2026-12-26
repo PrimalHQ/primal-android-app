@@ -17,35 +17,44 @@ class NoteTextProtectorTest {
         protected.text shouldNotContain "#nostr"
         protected.tokens.size shouldBe 4
 
-        val restored = NoteTextProtector.restore(protected.text, protected.tokens)
+        val restored = NoteTextProtector.restore(protected.text, protected)
+        restored shouldBe source
+    }
+
+    @Test
+    fun preservesLiteralParenthesizedTokensAndPlaceholderText() {
+        val source = "Form (T1) and [T0] with https://example.com and PRIMALXLT0XLT"
+        val protected = NoteTextProtector.protect(source)
+        val restored = NoteTextProtector.restore(protected.text, protected)
         restored shouldBe source
     }
 
     @Test
     fun restoresPlaceholdersEvenWhenSpacesAreInserted() {
         val protected = NoteTextProtector.protect("see https://example.com please")
-        val mangled = protected.text.replace("[[T0]]", "[ [ T0 ] ]")
-        NoteTextProtector.restore(mangled, protected.tokens) shouldBe "see https://example.com please"
+        val mangled = protected.text.replace(protected.placeholder(0), "${protected.namespace} 0 XLT")
+        NoteTextProtector.restore(mangled, protected) shouldBe "see https://example.com please"
     }
 
     @Test
     fun failsWhenAPlaceholderIsMissing() {
         val protected = NoteTextProtector.protect("read https://example.com and ping @alice")
         protected.tokens.size shouldBe 2
-        val dropped = protected.text.replace("[[T1]]", "")
-        NoteTextProtector.restore(dropped, protected.tokens).shouldBeNull()
+        val dropped = protected.text.replace(protected.placeholder(1), "")
+        NoteTextProtector.restore(dropped, protected).shouldBeNull()
     }
 
     @Test
     fun failsWhenAPlaceholderIsDuplicated() {
         val protected = NoteTextProtector.protect("read https://example.com and ping @alice")
-        val duplicated = protected.text + " [[T0]]"
-        NoteTextProtector.restore(duplicated, protected.tokens).shouldBeNull()
+        val duplicated = protected.text + " " + protected.placeholder(0)
+        NoteTextProtector.restore(duplicated, protected).shouldBeNull()
     }
 
     @Test
     fun notesWithOnlyLinksAreNotOfferedForTranslation() {
         NoteTextProtector.hasTranslatableText("https://example.com #nostr") shouldBe false
+        NoteTextProtector.hasTranslatableText("ok https://example.com") shouldBe false
         NoteTextProtector.hasTranslatableText("hola https://example.com") shouldBe true
     }
 }

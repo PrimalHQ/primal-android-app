@@ -11,7 +11,7 @@ data class NoteTranslationResult(
 
 class NoteTranslationRepository(
     context: Context,
-    private val networkTranslator: NetworkNoteTranslator = NetworkNoteTranslator(),
+    private val networkTranslator: NetworkNoteTranslator = NetworkNoteTranslator.shared,
     private val onDeviceTranslator: OnDeviceNoteTranslator = OnDeviceNoteTranslator(context.applicationContext),
 ) {
 
@@ -33,7 +33,7 @@ class NoteTranslationRepository(
         }
 
         val protected = NoteTextProtector.protect(text)
-        val detected = onDeviceTranslator.detectLanguage(text)
+        val detected = onDeviceTranslator.detectLanguage(NoteTextProtector.proseForDetection(text))
         if (TranslationLanguages.sameLanguage(detected, target)) {
             val same = NoteTranslationResult(text = text, alreadyInTargetLanguage = true)
             cache(cacheKey, same, detected)
@@ -53,7 +53,13 @@ class NoteTranslationRepository(
             libreTranslateApiKey = settings.libreTranslateApiKey,
         )
 
-        val restored = NoteTextProtector.restore(translated.text, protected.tokens)?.trim()
+        if (translated.sameLanguage) {
+            val same = NoteTranslationResult(text = text, alreadyInTargetLanguage = true)
+            cache(cacheKey, same, translated.detectedSourceLanguage)
+            return@withContext same
+        }
+
+        val restored = NoteTextProtector.restore(translated.text, protected)?.trim()
         if (restored.isNullOrEmpty()) error("Translation was empty or lost part of the note.")
 
         val already = TranslationLanguages.sameLanguage(translated.detectedSourceLanguage, target) ||
