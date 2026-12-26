@@ -1870,4 +1870,22 @@
     <string name="poll_votes_no_voters">Voters will show up here.</string>
     <string name="poll_votes_sats_suffix">sats</string>
     <string name="poll_votes_see_votes">see votes</string>
+
+    <string name="note_translation_translate">Translate</string>
+    <string name="note_translation_show_original">Show original</string>
+    <string name="note_translation_show_translation">Show translation</string>
+    <string name="note_translation_translating">Translating…</string>
+    <string name="note_translation_error">Couldn\'t translate this note.</string>
+    <string name="note_translation_retry">Retry</string>
+    <string name="note_translation_already_in_language">Already in your language</string>
+    <string name="settings_translation_enabled">Translate notes</string>
+    <string name="settings_translation_enabled_hint">Show a Translate action on notes written in another language.</string>
+    <string name="settings_translation_auto">Translate notes automatically</string>
+    <string name="settings_translation_auto_hint">Translate notes as they appear, using your preferred language.</string>
+    <string name="settings_translation_language">Translation language</string>
+    <string name="settings_translation_language_device">Device language</string>
+    <string name="settings_translation_language_close">Close</string>
+    <string name="settings_translation_libretranslate_url">LibreTranslate URL</string>
+    <string name="settings_translation_libretranslate_url_hint">Optional. Leave empty to translate on device when possible, otherwise use a public translator.</string>
+    <string name="settings_translation_libretranslate_key">LibreTranslate API key</string>
 </resources>

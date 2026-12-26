@@ -11,6 +11,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -56,6 +58,8 @@ import net.primal.domain.nostr.NostrEventKind
 
 internal const val NOT_FOUND_NOTICE_CUT_OFF_LEVEL = 2
 
+internal val LocalNoteContentOverride = compositionLocalOf<String?> { null }
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NoteContent(
@@ -82,14 +86,24 @@ fun NoteContent(
     val isDarkTheme = LocalPrimalTheme.current.isDarkTheme
     val displaySettings = LocalContentDisplaySettings.current
     val seeMoreText = stringResource(id = R.string.feed_see_more)
-    val contentText = remember(data, rendered, expanded, seeMoreText, highlightColor) {
-        rendered?.toAnnotatedString(seeMoreText = seeMoreText, highlightColor = highlightColor)
-            ?: renderContentAsAnnotatedString(
-                data = data,
-                expanded = expanded,
+    val contentOverride = LocalNoteContentOverride.current
+    val contentText = remember(data, rendered, expanded, seeMoreText, highlightColor, contentOverride) {
+        if (contentOverride != null) {
+            renderContentAsAnnotatedString(
+                data = data.copy(content = contentOverride),
+                expanded = true,
                 seeMoreText = seeMoreText,
                 highlightColor = highlightColor,
             )
+        } else {
+            rendered?.toAnnotatedString(seeMoreText = seeMoreText, highlightColor = highlightColor)
+                ?: renderContentAsAnnotatedString(
+                    data = data,
+                    expanded = expanded,
+                    seeMoreText = seeMoreText,
+                    highlightColor = highlightColor,
+                )
+        }
     }
 
     Column(modifier = modifier) {
@@ -132,164 +146,167 @@ fun NoteContent(
             )
         }
 
-        val referencedStreams = data.partitions.referencedStreams
+        CompositionLocalProvider(LocalNoteContentOverride provides null) {
+            val referencedStreams = data.partitions.referencedStreams
 
-        if (referencedStreams.isNotEmpty()) {
-            val streamState = LocalStreamState.current
+            if (referencedStreams.isNotEmpty()) {
+                val streamState = LocalStreamState.current
 
-            referencedStreams.forEachIndexed { index, stream ->
-                ReferencedStream(
-                    stream = stream,
-                    onClick = { streamState.start(it) },
-                    onProfileClick = { noteCallbacks.onProfileClick?.invoke(it) },
-                )
+                referencedStreams.forEachIndexed { index, stream ->
+                    ReferencedStream(
+                        stream = stream,
+                        onClick = { streamState.start(it) },
+                        onProfileClick = { noteCallbacks.onProfileClick?.invoke(it) },
+                    )
 
-                if (index < referencedStreams.size - 1) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                }
-            }
-        }
-
-        val referencedHighlights = data.partitions.referencedHighlights
-        if (referencedHighlights.isNotEmpty()) {
-            referencedHighlights.forEachIndexed { index, highlight ->
-                ReferencedHighlight(
-                    highlight = highlight,
-                    isDarkTheme = isDarkTheme,
-                    onClick = { naddr -> noteCallbacks.onArticleClick?.invoke(naddr) },
-                )
-
-                if (index < referencedHighlights.size - 1) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                }
-            }
-        }
-
-        if (data.invoices.isNotEmpty()) {
-            NoteLightningInvoice(
-                modifier = Modifier.padding(top = if (contentText.isEmpty()) 4.dp else 6.dp),
-                invoice = data.invoices.first(),
-                onPayClick = { lnbc -> noteCallbacks.onPayInvoiceClick?.invoke(InvoicePayClickEvent(lnbc = lnbc)) },
-            )
-        }
-
-        if (data.uris.isNotEmpty()) {
-            NoteAttachments(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = if (contentText.isEmpty()) 4.dp else 6.dp)
-                    .heightIn(min = 0.dp, max = 500.dp),
-                eventUris = data.partitions.filteredEventUris,
-                blossoms = data.blossoms,
-                expanded = expanded,
-                couldAutoPlay = couldAutoPlay,
-                onUrlClick = { url ->
-                    when {
-                        url.isPrimalLegendsUrl() -> noteCallbacks.onPrimalLegendsLeaderboardClick?.invoke()
-                        else -> onUrlClick?.invoke(url)
+                    if (index < referencedStreams.size - 1) {
+                        Spacer(modifier = Modifier.height(4.dp))
                     }
-                },
-                onMediaClick = noteCallbacks.onMediaClick,
-                onVideoSoundToggle = onVideoSoundToggle,
-            )
-        }
-
-        val referencedPostResources = data.partitions.referencedNotes
-        if (referencedPostResources.isNotEmpty() && (nestingLevel < nestingCutOffLimit || expanded)) {
-            ReferencedNotesColumn(
-                modifier = Modifier.padding(top = 4.dp),
-                nestingLevel = nestingLevel,
-                nestingCutOffLimit = nestingCutOffLimit,
-                postResources = referencedPostResources,
-                expanded = expanded,
-                containerColor = referencedEventsContainerColor,
-                noteCallbacks = noteCallbacks,
-                hasBorder = referencedEventsHaveBorder,
-                couldAutoPlay = couldAutoPlay,
-                onVideoSoundToggle = onVideoSoundToggle,
-            )
-        }
-
-        val referencedArticleResources = data.partitions.referencedArticles
-        if (referencedArticleResources.isNotEmpty()) {
-            ReferencedArticlesColumn(
-                modifier = Modifier.padding(top = 4.dp),
-                articleResources = referencedArticleResources,
-                expanded = expanded,
-                containerColor = referencedEventsContainerColor,
-                noteCallbacks = noteCallbacks,
-                hasBorder = referencedEventsHaveBorder,
-            )
-        }
-
-        val referencedZaps = data.partitions.referencedZaps
-        referencedZaps.forEach { zap ->
-            val zappedEventId = zap.zappedEventId
-            val zappedEventContent = zap.zappedEventContent
-            if (zappedEventId != null && zappedEventContent?.isNotEmpty() == true) {
-                ReferencedNoteZap(
-                    senderId = zap.senderId,
-                    receiverId = zap.receiverId,
-                    noteContentUi = NoteContentUi(
-                        noteId = zappedEventId,
-                        content = zappedEventContent,
-                        nostrUris = zap.zappedEventNostrUris.map { it.asNoteNostrUriUi() },
-                        hashtags = zap.zappedEventHashtags,
-                    ),
-                    amountInSats = zap.amountInSats.toULong(),
-                    createdAt = Instant.ofEpochSecond(zap.createdAt),
-                    noteCallbacks = noteCallbacks,
-                    message = zap.message,
-                    senderAvatarCdnImage = zap.senderAvatarCdnImage,
-                    senderLegendaryCustomization = zap.senderPrimalLegendProfile?.asLegendaryCustomization(),
-                    receiverDisplayName = zap.receiverDisplayName,
-                    receiverAvatarCdnImage = zap.receiverAvatarCdnImage,
-                    receiverLegendaryCustomization = zap.senderPrimalLegendProfile?.asLegendaryCustomization(),
-                )
-            } else {
-                ReferencedZap(
-                    senderId = zap.senderId,
-                    senderAvatarCdnImage = zap.senderAvatarCdnImage,
-                    senderPrimalLegendProfile = zap.senderPrimalLegendProfile,
-                    receiverId = zap.receiverId,
-                    receiverDisplayName = zap.receiverDisplayName,
-                    receiverAvatarCdnImage = zap.receiverAvatarCdnImage,
-                    receiverPrimalLegendProfile = zap.receiverPrimalLegendProfile,
-                    amountInSats = zap.amountInSats,
-                    message = zap.message,
-                    noteCallbacks = noteCallbacks,
-                )
-            }
-        }
-
-        val genericEvents = data.partitions.unsupportedEvents
-        if (genericEvents.isNotEmpty() && (nestingLevel < NOT_FOUND_NOTICE_CUT_OFF_LEVEL)) {
-            genericEvents.forEachIndexed { index, nostrUriUi ->
-                NoteUnknownEvent(
-                    modifier = Modifier.fillMaxWidth(),
-                    icon = nostrUriUi.uri.nostrUriToMissingEventIcon(),
-                    altDescription = nostrUriUi.referencedEventAlt
-                        ?: nostrUriUi.uri.nostrUriToMissingEventAltDescription(),
-                )
-
-                if (index < genericEvents.size - 1) {
-                    Spacer(modifier = Modifier.height(4.dp))
                 }
             }
+
+            val referencedHighlights = data.partitions.referencedHighlights
+            if (referencedHighlights.isNotEmpty()) {
+                referencedHighlights.forEachIndexed { index, highlight ->
+                    ReferencedHighlight(
+                        highlight = highlight,
+                        isDarkTheme = isDarkTheme,
+                        onClick = { naddr -> noteCallbacks.onArticleClick?.invoke(naddr) },
+                    )
+
+                    if (index < referencedHighlights.size - 1) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                    }
+                }
+            }
+
+            if (data.invoices.isNotEmpty()) {
+                NoteLightningInvoice(
+                    modifier = Modifier.padding(top = if (contentText.isEmpty()) 4.dp else 6.dp),
+                    invoice = data.invoices.first(),
+                    onPayClick = { lnbc -> noteCallbacks.onPayInvoiceClick?.invoke(InvoicePayClickEvent(lnbc = lnbc)) },
+                )
+            }
+
+            if (data.uris.isNotEmpty()) {
+                NoteAttachments(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = if (contentText.isEmpty()) 4.dp else 6.dp)
+                        .heightIn(min = 0.dp, max = 500.dp),
+                    eventUris = data.partitions.filteredEventUris,
+                    blossoms = data.blossoms,
+                    expanded = expanded,
+                    couldAutoPlay = couldAutoPlay,
+                    onUrlClick = { url ->
+                        when {
+                            url.isPrimalLegendsUrl() -> noteCallbacks.onPrimalLegendsLeaderboardClick?.invoke()
+                            else -> onUrlClick?.invoke(url)
+                        }
+                    },
+                    onMediaClick = noteCallbacks.onMediaClick,
+                    onVideoSoundToggle = onVideoSoundToggle,
+                )
+            }
+
+            val referencedPostResources = data.partitions.referencedNotes
+            if (referencedPostResources.isNotEmpty() && (nestingLevel < nestingCutOffLimit || expanded)) {
+                ReferencedNotesColumn(
+                    modifier = Modifier.padding(top = 4.dp),
+                    nestingLevel = nestingLevel,
+                    nestingCutOffLimit = nestingCutOffLimit,
+                    postResources = referencedPostResources,
+                    expanded = expanded,
+                    containerColor = referencedEventsContainerColor,
+                    noteCallbacks = noteCallbacks,
+                    hasBorder = referencedEventsHaveBorder,
+                    couldAutoPlay = couldAutoPlay,
+                    onVideoSoundToggle = onVideoSoundToggle,
+                )
+            }
+
+            val referencedArticleResources = data.partitions.referencedArticles
+            if (referencedArticleResources.isNotEmpty()) {
+                ReferencedArticlesColumn(
+                    modifier = Modifier.padding(top = 4.dp),
+                    articleResources = referencedArticleResources,
+                    expanded = expanded,
+                    containerColor = referencedEventsContainerColor,
+                    noteCallbacks = noteCallbacks,
+                    hasBorder = referencedEventsHaveBorder,
+                )
+            }
+
+            val referencedZaps = data.partitions.referencedZaps
+            referencedZaps.forEach { zap ->
+                val zappedEventId = zap.zappedEventId
+                val zappedEventContent = zap.zappedEventContent
+                if (zappedEventId != null && zappedEventContent?.isNotEmpty() == true) {
+                    ReferencedNoteZap(
+                        senderId = zap.senderId,
+                        receiverId = zap.receiverId,
+                        noteContentUi = NoteContentUi(
+                            noteId = zappedEventId,
+                            content = zappedEventContent,
+                            nostrUris = zap.zappedEventNostrUris.map { it.asNoteNostrUriUi() },
+                            hashtags = zap.zappedEventHashtags,
+                        ),
+                        amountInSats = zap.amountInSats.toULong(),
+                        createdAt = Instant.ofEpochSecond(zap.createdAt),
+                        noteCallbacks = noteCallbacks,
+                        message = zap.message,
+                        senderAvatarCdnImage = zap.senderAvatarCdnImage,
+                        senderLegendaryCustomization = zap.senderPrimalLegendProfile?.asLegendaryCustomization(),
+                        receiverDisplayName = zap.receiverDisplayName,
+                        receiverAvatarCdnImage = zap.receiverAvatarCdnImage,
+                        receiverLegendaryCustomization = zap.senderPrimalLegendProfile?.asLegendaryCustomization(),
+                    )
+                } else {
+                    ReferencedZap(
+                        senderId = zap.senderId,
+                        senderAvatarCdnImage = zap.senderAvatarCdnImage,
+                        senderPrimalLegendProfile = zap.senderPrimalLegendProfile,
+                        receiverId = zap.receiverId,
+                        receiverDisplayName = zap.receiverDisplayName,
+                        receiverAvatarCdnImage = zap.receiverAvatarCdnImage,
+                        receiverPrimalLegendProfile = zap.receiverPrimalLegendProfile,
+                        amountInSats = zap.amountInSats,
+                        message = zap.message,
+                        noteCallbacks = noteCallbacks,
+                    )
+                }
+            }
+
+            val genericEvents = data.partitions.unsupportedEvents
+            if (genericEvents.isNotEmpty() && (nestingLevel < NOT_FOUND_NOTICE_CUT_OFF_LEVEL)) {
+                genericEvents.forEachIndexed { index, nostrUriUi ->
+                    NoteUnknownEvent(
+                        modifier = Modifier.fillMaxWidth(),
+                        icon = nostrUriUi.uri.nostrUriToMissingEventIcon(),
+                        altDescription = nostrUriUi.referencedEventAlt
+                            ?: nostrUriUi.uri.nostrUriToMissingEventAltDescription(),
+                    )
+
+                    if (index < genericEvents.size - 1) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                    }
+                }
+            }
+
+            if (data.poll != null) {
+                NotePollContent(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = if (contentText.isEmpty()) 4.dp else 6.dp),
+                    poll = data.poll,
+                    onOptionSelected = { optionId -> onPollOptionSelected?.invoke(optionId) },
+                    onVotesClick = noteCallbacks.onPollVotesClick?.let { callback ->
+                        { callback(data.noteId) }
+                    },
+                )
+            }
         }
 
-        if (data.poll != null) {
-            NotePollContent(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = if (contentText.isEmpty()) 4.dp else 6.dp),
-                poll = data.poll,
-                onOptionSelected = { optionId -> onPollOptionSelected?.invoke(optionId) },
-                onVotesClick = noteCallbacks.onPollVotesClick?.let { callback ->
-                    { callback(data.noteId) }
-                },
-            )
-        }
     }
 }
 
